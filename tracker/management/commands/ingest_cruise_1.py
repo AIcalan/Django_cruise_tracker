@@ -9,7 +9,7 @@ from django.utils.text import slugify
 
 API_BASE = "https://cruisepricecheck.com/api/v1"
 
-#python manage.py ingest_cruise --line celebrity_1 --cabin balcony --max-pages 1
+#python manage.py ingest_cruise_1 --line celebrity --cabin balcony --max-pages 1
 
 class Command(BaseCommand):
     help = "Fetch cruise fares from Cruise Price Check API and upsert into PostgreSQL via psycopg"
