@@ -9,6 +9,8 @@ from django.utils.text import slugify
 
 API_BASE = "https://cruisepricecheck.com/api/v1"
 
+#python manage.py ingest_cruise --line celebrity --cabin balcony --max-pages 1
+#python manage.py ingest_cruise --line royal --cabin balcony --max-pages 1
 
 class Command(BaseCommand):
     help = "Fetch cruise fares from Cruise Price Check API and upsert into PostgreSQL via psycopg"
@@ -63,6 +65,19 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS(f"Ingested {pages_fetched} page(s) into PostgreSQL."))
 
+    def _get_or_create_port(self, cur, port_name: str) -> int:
+        cur.execute(
+            """
+            INSERT INTO tracker_port (name, region)
+            VALUES (%s, %s)
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+            RETURNING id;
+            """,
+            (port_name.strip(), ""),
+        )
+        return cur.fetchone()[0]
+    
+    
     def _upsert_batch(self, conn, sailings):
         now = datetime.now(timezone.utc)
 
@@ -106,6 +121,16 @@ class Command(BaseCommand):
                 )
 
                 # 3. Upsert Departure Port (camelCase: departurePort)
+
+                dep_port_id = self._get_or_create_port(cur, item.get("departurePort") or "Unknown")
+                ports_list = item.get("ports") or []
+                round_trip = item.get("roundTrip", True)
+
+                end_port_name = item.get("endPort")
+                if not end_port_name and not round_trip and ports_list:
+                    end_port_name = ports_list[-1]
+                end_port_id = self._get_or_create_port(cur, end_port_name) if end_port_name else None
+                
                 dep_port_name = item.get("departurePort") or "Unknown"
                 cur.execute(
                     """
@@ -169,18 +194,10 @@ class Command(BaseCommand):
                     ),
                 )
                 sailing_id = cur.fetchone()[0]
+                
 
-                # 4b. Upsert Ports of Call & Link to Sailing
-                ports_list = item.get("ports") or []
+                # 4b. Insert Ports of Call into tracker_port & tracker_sailing_ports
                 if ports_list:
-                    # Also set end_port_id from the last port if not round-trip
-                    if not item.get("roundTrip", True):
-                        end_port_id = self._get_or_create_port(cur, ports_list[-1])
-                        cur.execute(
-                            "UPDATE tracker_sailing SET end_port_id = %s WHERE id = %s;",
-                            (end_port_id, sailing_id),
-                        )
-
                     cur.execute(
                         "DELETE FROM tracker_sailing_ports WHERE sailing_id = %s;",
                         (sailing_id,),
