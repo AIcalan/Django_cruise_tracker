@@ -118,17 +118,30 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS(f"Ingested {pages_fetched} page(s) into PostgreSQL."))
 
-    def _get_or_create_port(self, cur, port_name: str) -> int:
-        cur.execute(
+    def _get_or_create_port(self, cur, port_name: str, region: str = "") -> int:
+            cur.execute(
             """
             INSERT INTO tracker_port (name, region)
             VALUES (%s, %s)
-            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+            ON CONFLICT (name) DO UPDATE SET
+                region = CASE
+                    WHEN tracker_port.region = '' AND EXCLUDED.region <> '' THEN EXCLUDED.region
+                    ELSE tracker_port.region
+                END
             RETURNING id;
             """,
-            (port_name.strip(), ""),
-        )
-        return cur.fetchone()[0]
+            (port_name.strip(), region),
+            )
+            return cur.fetchone()[0]
+
+    def _infer_port_region(self, regions: list) -> str:
+        if not regions:
+            return ""
+        # Prefer specific sub-regions over broad "europe" when both are present
+        specific = [r for r in regions if r != "europe"]
+        candidates = specific or regions
+        return candidates[0] if len(candidates) == 1 else ""
+
     
     
     def _upsert_batch(self, conn, sailings,headers):
@@ -174,9 +187,9 @@ class Command(BaseCommand):
                 )
 
                 # 3. Upsert Departure Port (camelCase: departurePort)
-
+                port_region = self._infer_port_region(item.get("regions") or [])
                 dep_port_name = item.get("departurePort") or "Unknown"
-                dep_port_id = self._get_or_create_port(cur, dep_port_name)
+                dep_port_id = self._get_or_create_port(cur, dep_port_name, port_region)
 
                 ports_list = item.get("ports") or []
                 round_trip = item.get("roundTrip", True)
@@ -187,7 +200,11 @@ class Command(BaseCommand):
                         end_port_name = dep_port_name
                     elif ports_list:
                         end_port_name = ports_list[-1]
-                end_port_id = self._get_or_create_port(cur, end_port_name) if end_port_name else None
+                end_port_id = (
+                    self._get_or_create_port(cur, end_port_name, port_region)
+                    if end_port_name
+                    else None
+                )
                 
                 
                 cur.execute(
@@ -267,7 +284,7 @@ class Command(BaseCommand):
                     for port_name in ports_list:
                         if not port_name:
                             continue
-                        port_id = self._get_or_create_port(cur, port_name)
+                        port_id = self._get_or_create_port(cur, port_name, port_region)
                         cur.execute(
                             """
                             INSERT INTO tracker_sailing_ports (sailing_id, port_id)
