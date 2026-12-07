@@ -4,6 +4,16 @@ from django.contrib.admin.widgets import FilteredSelectMultiple
 
 from .models import CruiseLine, Fare, ItineraryDay, Port, Sailing, Ship
 
+from trips.models import FareObservation
+
+
+class FareObservationInline(admin.TabularInline):
+    model = FareObservation
+    extra = 0
+    fields = ("recorded_at", "price", "price_per_night")
+    readonly_fields = ("recorded_at", "price", "price_per_night")
+    ordering = ("-recorded_at",)
+    can_delete = False
 
 # --- Forms ---
 class SailingAdminForm(forms.ModelForm):
@@ -163,6 +173,7 @@ class ItineraryDayAdmin(admin.ModelAdmin):
 
 
 class FareAdmin(admin.ModelAdmin):
+    inlines = [FareObservationInline]
     list_display = (
         "id",
         "sailing",
