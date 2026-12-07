@@ -3,6 +3,9 @@ from django.shortcuts import render,get_object_or_404
 from tracker.models import Sailing
 from trips.models import FareObservation
 
+def index(request):
+    return render(request, 'trips/trip.html')
+    #return render(request, 'tracker/template_base.html')
 
 def sailing_price_history_json(request, external_id):
     sailing = get_object_or_404(Sailing, external_id=external_id)
