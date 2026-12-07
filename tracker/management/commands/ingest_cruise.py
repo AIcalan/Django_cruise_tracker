@@ -11,9 +11,62 @@ API_BASE = "https://cruisepricecheck.com/api/v1"
 
 #python manage.py ingest_cruise --line celebrity --cabin balcony --max-pages 1
 #python manage.py ingest_cruise --line royal --cabin balcony --max-pages 1
-
+#
 class Command(BaseCommand):
     help = "Fetch cruise fares from Cruise Price Check API and upsert into PostgreSQL via psycopg"
+    def _sync_itinerary_days(self, cur, sailing_id: int, ext_id: int, headers: dict):
+        # Skip if itinerary days already exist for this sailing (saves API calls)
+        cur.execute(
+            "SELECT 1 FROM tracker_itineraryday WHERE sailing_id = %s LIMIT 1;",
+            (sailing_id,),
+        )
+        if cur.fetchone():
+            return
+
+        resp = requests.get(
+            f"{API_BASE}/cruises/{ext_id}",
+            headers=headers,
+            timeout=15,
+        )
+        time.sleep(0.2)
+        if resp.status_code != 200 or "application/json" not in resp.headers.get("Content-Type", ""):
+            return
+
+        detail = resp.json().get("data") or {}
+        days = detail.get("days") or []
+        if not days:
+            return
+
+        for day_obj in days:
+            day_num = day_obj.get("day")
+            if day_num is None:
+                continue
+
+            cur.execute(
+                """
+                INSERT INTO tracker_itineraryday (sailing_id, day_number)
+                VALUES (%s, %s)
+                ON CONFLICT (sailing_id, day_number)
+                DO UPDATE SET day_number = EXCLUDED.day_number
+                RETURNING id;
+                """,
+                (sailing_id, day_num),
+            )
+            itinerary_day_id = cur.fetchone()[0]
+
+            for port_name in day_obj.get("ports") or []:
+                if not port_name or port_name.strip().lower() in ("cruising", "at sea", "sea"):
+                    continue
+                port_id = self._get_or_create_port(cur, port_name)
+                cur.execute(
+                    """
+                    INSERT INTO tracker_itineraryday_ports (itineraryday_id, port_id)
+                    VALUES (%s, %s)
+                    ON CONFLICT DO NOTHING;
+                    """,
+                    (itinerary_day_id, port_id),
+                )
+
 
     def add_arguments(self, parser):
         parser.add_argument("--line", type=str, default="celebrity", help="Cruise line ID (celebrity, royal, ncl, msc)")
@@ -58,7 +111,7 @@ class Command(BaseCommand):
                 if not items:
                     break
 
-                self._upsert_batch(conn, items)
+                self._upsert_batch(conn, items,headers)
                 pages_fetched += 1
                 next_url = (payload.get("links") or {}).get("next")
                 time.sleep(0.5)
@@ -78,7 +131,7 @@ class Command(BaseCommand):
         return cur.fetchone()[0]
     
     
-    def _upsert_batch(self, conn, sailings):
+    def _upsert_batch(self, conn, sailings,headers):
         now = datetime.now(timezone.utc)
 
         with conn.cursor() as cur:
@@ -122,16 +175,21 @@ class Command(BaseCommand):
 
                 # 3. Upsert Departure Port (camelCase: departurePort)
 
-                dep_port_id = self._get_or_create_port(cur, item.get("departurePort") or "Unknown")
+                dep_port_name = item.get("departurePort") or "Unknown"
+                dep_port_id = self._get_or_create_port(cur, dep_port_name)
+
                 ports_list = item.get("ports") or []
                 round_trip = item.get("roundTrip", True)
 
                 end_port_name = item.get("endPort")
-                if not end_port_name and not round_trip and ports_list:
-                    end_port_name = ports_list[-1]
+                if not end_port_name:
+                    if round_trip:
+                        end_port_name = dep_port_name
+                    elif ports_list:
+                        end_port_name = ports_list[-1]
                 end_port_id = self._get_or_create_port(cur, end_port_name) if end_port_name else None
                 
-                dep_port_name = item.get("departurePort") or "Unknown"
+                
                 cur.execute(
                     """
                     INSERT INTO tracker_port (name, region)
@@ -157,15 +215,18 @@ class Command(BaseCommand):
                     """
                     INSERT INTO tracker_sailing (
                         external_id, cruise_line_id, ship_id, itinerary_name, nights,
-                        departure_date, return_date, departure_port_id, round_trip,
+                        departure_date, return_date, departure_port_id, end_port_id, round_trip,
                         destination_raw, regions, sea_days, port_days,
                         sea_day_percentage, max_consecutive_sea_days, taxes_included
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s)
                     ON CONFLICT (external_id) DO UPDATE SET
                         itinerary_name = EXCLUDED.itinerary_name,
                         departure_date = EXCLUDED.departure_date,
                         return_date = EXCLUDED.return_date,
+                        departure_port_id = EXCLUDED.departure_port_id,
+                        end_port_id = EXCLUDED.end_port_id,
+                        round_trip = EXCLUDED.round_trip,
                         regions = EXCLUDED.regions,
                         sea_days = EXCLUDED.sea_days,
                         port_days = EXCLUDED.port_days,
@@ -183,7 +244,8 @@ class Command(BaseCommand):
                         dep_date,
                         ret_date,
                         dep_port_id,
-                        item.get("roundTrip", True),
+                        end_port_id,
+                        round_trip,
                         item.get("destination") or "",
                         regions_json,
                         item.get("seaDays") or 0,
@@ -215,7 +277,78 @@ class Command(BaseCommand):
                             (sailing_id, port_id),
                         )
 
+                # 4c. Upsert ItineraryDay & tracker_itineraryday_ports
+                # 4c. Fetch & insert day-by-day itinerary from /api/v1/cruises/{id}
+                if ext_id:
+                    self._sync_itinerary_days(cur, sailing_id, ext_id, headers)
+                
+                raw_days = (
+                    item.get("days")
+                    or item.get("itineraryDays")
+                    or item.get("schedule")
+                    or []
+                )
+                
 
+                if raw_days:
+                    # Clean old rows for this sailing so removed days don't linger
+                    cur.execute(
+                        """
+                        DELETE FROM tracker_itineraryday_ports
+                        WHERE itineraryday_id IN (
+                            SELECT id FROM tracker_itineraryday WHERE sailing_id = %s
+                        );
+                        """,
+                        (sailing_id,),
+                    )
+                    cur.execute(
+                        "DELETE FROM tracker_itineraryday WHERE sailing_id = %s;",
+                        (sailing_id,),
+                    )
+
+                    for idx, day_entry in enumerate(raw_days, start=1):
+                        if isinstance(day_entry, dict):
+                            day_num = (
+                                day_entry.get("dayNumber")
+                                or day_entry.get("day")
+                                or idx
+                            )
+                            day_ports = day_entry.get("ports") or (
+                                [day_entry["port"]] if day_entry.get("port") else []
+                            )
+                        elif isinstance(day_entry, list):
+                            day_num = idx
+                            day_ports = day_entry
+                        elif isinstance(day_entry, str):
+                            day_num = idx
+                            day_ports = [] if day_entry.lower() in ("at sea", "sea", "cruising") else [day_entry]
+                        else:
+                            continue
+
+                        cur.execute(
+                            """
+                            INSERT INTO tracker_itineraryday (sailing_id, day_number)
+                            VALUES (%s, %s)
+                            ON CONFLICT (sailing_id, day_number)
+                            DO UPDATE SET day_number = EXCLUDED.day_number
+                            RETURNING id;
+                            """,
+                            (sailing_id, day_num),
+                        )
+                        itinerary_day_id = cur.fetchone()[0]
+
+                        for port_name in day_ports:
+                            if not port_name:
+                                continue
+                            port_id = self._get_or_create_port(cur, port_name)
+                            cur.execute(
+                                """
+                                INSERT INTO tracker_itineraryday_ports (itineraryday_id, port_id)
+                                VALUES (%s, %s)
+                                ON CONFLICT DO NOTHING;
+                                """,
+                                (itinerary_day_id, port_id),
+                            )
                 # 5. Upsert Fares & Append Historical Observation
                 for fare in item.get("fares") or []:
                     price = fare.get("price")
@@ -262,4 +395,15 @@ class Command(BaseCommand):
                         ),
                     )
                     fare_id = cur.fetchone()[0]
+
+                    # 6. Append historical price observation
+                    cur.execute(
+                        """
+                        INSERT INTO trips_fare_observation (
+                            fare_id, recorded_at, price, price_per_night
+                        )
+                        VALUES (%s, %s, %s, %s);
+                        """,
+                        (fare_id, checked_at, price, ppn),
+                    )
 
