@@ -45,7 +45,9 @@ DB_PASSWORD=os.getenv("DB_PASSWORD")
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-x3)qdeyfx3q(#&krqur_zr*hpz2*6f(@52+mgcn76(su=17^ho'
+# Pleaase generate a new secret key for production use. You can use the following
+# python -c "import secrets; print(secrets.token_urlsafe(50))"
+
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -162,6 +164,7 @@ STATIC_URL = 'static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'static')
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'config/static')]
 
+AUTH_USER_MODEL = 'users.CustomUser'
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
