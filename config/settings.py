@@ -39,6 +39,8 @@ DB_NAME=os.getenv("DB_NAME")
 DB_USERNAME=os.getenv("DB_USERNAME")
 DB_HOST=os.getenv("DB_HOST")
 DB_PASSWORD=os.getenv("DB_PASSWORD")
+GOOGLE_CLIENT_ID=os.getenv("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET=os.getenv("GOOGLE_CLIENT_SECRET")
 # updated on 20206-11-18 -end
 
 # Quick-start development settings - unsuitable for production
@@ -64,7 +66,8 @@ DJANGO_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'django.contrib.humanize'
+    'django.contrib.humanize',
+    'django.contrib.sites',
 ]
 
 APPS= ['tracker.apps.TrackerConfig',
@@ -73,7 +76,12 @@ APPS= ['tracker.apps.TrackerConfig',
        
        ]
 
-THIRD_PARTY_APPS = ["debug_toolbar","widget_tweaks","taggit"]
+THIRD_PARTY_APPS = ["debug_toolbar","widget_tweaks","taggit",
+                    'allauth',
+                    'allauth.account',
+                    'allauth.socialaccount',
+                    'allauth.socialaccount.providers.google',
+                    ]
 
 INSTALLED_APPS = DJANGO_APPS + APPS + THIRD_PARTY_APPS
 
@@ -85,6 +93,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'allauth.account.middleware.AccountMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -172,6 +181,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 INTERNAL_IPS = ["127.0.0.1"]
 
+SITE_ID = 1
 
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 MEDIA_URL = '/media/'
@@ -182,4 +192,34 @@ MESSAGE_TAGS = {
 }
 
 AUTHENTICATION_BACKENDS = [
-    'django.contrib.auth.backends.ModelBackend',]
+    'django.contrib.auth.backends.ModelBackend',
+    'allauth.account.auth_backends.AuthenticationBackend',]
+
+SOCIALACCOUNT_PROVIDERS = {
+    'google': {
+        'SCOPE': ['profile', 'email'],
+        'AUTH_PARAMS': {'access_type': 'online'},
+        'APP': {
+            'client_id': GOOGLE_CLIENT_ID,
+            'secret': GOOGLE_CLIENT_SECRET,
+            'key': ''
+        }
+    }
+}
+
+
+#LOGOUT_REDIRECT_URL = '/'
+LOGIN_REDIRECT_URL = 'tracker:index'          # Redirects to /tracker/ after login
+ACCOUNT_LOGOUT_REDIRECT_URL = 'users:login'   # Redirects to /users/login/ after logout
+
+STRIPE_PUBLISHABLE_KEY = os.getenv('STRIPE_PUBLISHABLE_KEY')
+STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY')
+STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET')
+
+# Tells allauth to use your CustomUser fields properly
+ACCOUNT_USER_MODEL_USERNAME_FIELD = 'username'  # Change to None if your CustomUser has no username field
+ACCOUNT_EMAIL_REQUIRED = True
+ACCOUNT_USERNAME_REQUIRED = False               # Set to False so Google users aren't blocked by missing usernames
+ACCOUNT_AUTHENTICATION_METHOD = 'email'         # Or 'username_email'
+SOCIALACCOUNT_AUTO_SIGNUP = True                # Skips the extra signup form after Google approves
+SOCIALACCOUNT_LOGIN_ON_GET = True               # Skips the intermediate "Sign In Via Google" confirmation page

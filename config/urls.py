@@ -21,10 +21,15 @@ from django.urls import path,include
 from debug_toolbar.toolbar import debug_toolbar_urls
 from config import settings
 from django.conf.urls.static import static
+from django.views.generic import RedirectView
 
 urlpatterns = [
-    
+    path('', RedirectView.as_view(pattern_name='tracker:index', permanent=False)),
     path('admin/', admin.site.urls),
     path('tracker/',include('tracker.urls',namespace='tracker')),
+    path('trips/',include('trips.urls',namespace='trips')),
     path('users/',include('users.urls',namespace='users')),
+    path('accounts/', include('allauth.urls')),
 ] + static(settings.MEDIA_URL,document_root=settings.MEDIA_ROOT) + debug_toolbar_urls()
+
+

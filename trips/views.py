@@ -5,12 +5,13 @@ from trips.models import FareObservation
 
 def index(request):
     return render(request, 'trips/trip.html')
-    #return render(request, 'tracker/template_base.html')
+    
 
 def sailing_price_history_json(request, external_id):
     sailing = get_object_or_404(Sailing, external_id=external_id)
 
     observations = (
+        
         FareObservation.objects
         .select_related("fare")
         .filter(fare__sailing=sailing)
@@ -33,4 +34,8 @@ def sailing_price_history_json(request, external_id):
         "departure_date": sailing.departure_date.isoformat(),
         "series": series,
     })
+
+def price_drop(request):
+    return render(request, 'trips/price_drop.html')
+
 

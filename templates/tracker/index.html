@@ -1,3 +1,165 @@
-<h1>
-    <p>Cruise Tracker</p>
-</h1>
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Bussola – Set Sail to Your Dream Cruise Holiday{% endblock %}
+
+{% block content %}
+<!-- Hero Section with Happy Cruise Holiday Video Background -->
+<section class="hero-section" style="background: #00233b url('{% static 'photos/iceberg-sunset.jpg' %}') center/cover no-repeat;">
+  <div class="hero-video-container">
+    <video autoplay muted loop playsinline poster="{% static 'photos/iceberg-sunset.jpg' %}">
+      <source src="{% static 'photos/hero-bg-3.mp4' %}" type="video/mp4">
+      Your browser does not support HTML5 video.
+    </video>
+  </div>
+  <div class="hero-overlay"></div>
+
+  <div class="container hero-content text-center">
+    <div class="d-inline-flex align-items-center bg-white text-ocean-900 small font-weight-bold px-3 py-1 rounded-pill mb-4 shadow-sm" style="opacity: 0.92;">
+      <span class="pulse-dot bg-coral-500 mr-2"></span>
+      Over 12,000 ocean &amp; expedition cruises compared daily
+    </div>
+
+    <h1 class="display-4 font-weight-bold text-white mb-3" style="text-shadow: 0 4px 18px rgba(0,0,0,0.45);">
+      Set Sail to Your<br>
+      <span class="gradient-holiday-text">Dream Holiday</span>
+    </h1>
+    <p class="lead text-white mx-auto mb-5" style="max-width: 650px; text-shadow: 0 2px 10px rgba(0,0,0,0.4);">
+      Compare cabin prices across the world's best cruise lines. Track historical price drops and catch the wave before fares rise.
+    </p>
+
+    <!-- Multi-Field Cruise Search Bar -->
+    <div class="search-glass-card p-4 p-md-5 text-left mx-auto" style="max-width: 1080px;">
+      <form action="{% url 'tracker:results' %}" method="GET">
+        <div class="form-row align-items-end">
+          <div class="form-group col-md-4 col-lg-2 mb-3 mb-lg-0">
+            <label class="small font-weight-bold text-ocean-700 text-uppercase mb-1">Departure Port</label>
+            <select name="departure" class="custom-select">
+              <option value="">Any Port</option>
+              <option value="Miami, FL">Miami, FL</option>
+              <option value="Barcelona, Spain">Barcelona, Spain</option>
+              <option value="Southampton, UK">Southampton, UK</option>
+              <option value="Buenos Aires, Argentina">Buenos Aires</option>
+              <option value="Singapore">Singapore</option>
+              <option value="Hong Kong">Hong Kong</option>
+              <option value="Sydney, Australia">Sydney, Australia</option>
+            </select>
+          </div>
+
+          <div class="form-group col-md-4 col-lg-2 mb-3 mb-lg-0">
+            <label class="small font-weight-bold text-ocean-700 text-uppercase mb-1">Arrival Port</label>
+            <select name="arrival" class="custom-select">
+              <option value="">Any Port</option>
+              <option value="Caribbean">Caribbean Ports</option>
+              <option value="Mediterranean">Mediterranean</option>
+              <option value="South America">South America</option>
+              <option value="Antarctica">Antarctica Scenic</option>
+              <option value="Alaska">Alaska</option>
+              <option value="Asia">Asia</option>
+            </select>
+          </div>
+
+          <div class="form-group col-md-4 col-lg-2 mb-3 mb-lg-0">
+            <label class="small font-weight-bold text-ocean-700 text-uppercase mb-1">Departure Date</label>
+            <input type="month" name="date" class="form-control">
+          </div>
+
+          <div class="form-group col-md-4 col-lg-2 mb-3 mb-lg-0">
+            <label class="small font-weight-bold text-ocean-700 text-uppercase mb-1">Cruise Line</label>
+            <select name="line" class="custom-select">
+              <option value="">Any Line</option>
+              <option value="Royal Caribbean">Royal Caribbean</option>
+              <option value="Celebrity Cruises">Celebrity Cruises</option>
+              <option value="Princess Cruises">Princess Cruises</option>
+              <option value="Carnival">Carnival</option>
+              <option value="Norwegian">Norwegian (NCL)</option>
+              <option value="MSC Cruises">MSC Cruises</option>
+            </select>
+          </div>
+
+          <div class="form-group col-md-4 col-lg-2 mb-3 mb-lg-0">
+            <label class="small font-weight-bold text-ocean-700 text-uppercase mb-1">Ship Name</label>
+            <input type="text" name="ship" placeholder="e.g. Symphony" class="form-control">
+          </div>
+
+          <div class="form-group col-md-4 col-lg-2 mb-0">
+            <button type="submit" class="btn btn-ocean btn-block py-2 font-weight-bold shadow" style="height: calc(2.75rem + 2px); border-radius: 0.75rem;">
+              <i class="fas fa-search mr-1"></i> Search
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <div class="mt-3 pt-2 text-center small">
+        <span class="text-ocean-600 font-weight-bold mr-2">Popular Voyages:</span>
+        <a href="{% url 'tracker:results' %}?departure=Miami" class="text-ocean-700 mr-3"><u>Miami &rarr; Caribbean</u></a>
+        <a href="{% url 'tracker:results' %}?arrival=Mediterranean" class="text-ocean-700 mr-3"><u>Mediterranean 10-Nights</u></a>
+        <a href="{% url 'tracker:results' %}?arrival=Antarctica" class="text-ocean-700"><u>South America &amp; Antarctica</u></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ocean Wave Divider -->
+  <div class="wave-divider">
+    <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
+      <path d="M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5C438.64,32.43,512.34,53.67,583,72.05c69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.34C989.49,25,1113-14.29,1200,52.47V0Z" opacity=".25" fill="#e6f7fb"></path>
+      <path d="M0,0V15.81C13,36.92,27.64,56.86,47.69,72.05,99.41,111.27,165,111,224.58,91.58c31.15-10.15,60.09-26.07,89.67-39.8,40.92-19,84.73-46,130.83-49.67,36.26-2.85,70.9,9.42,98.6,31.56,31.77,25.39,62.32,62,103.63,73,40.44,10.79,81.35-6.69,119.13-24.28s75.16-39,116.92-43.05c59.73-5.85,113.28,22.88,168.9,38.84,30.2,8.66,59,6.17,87.09-7.5,22.43-10.89,48-26.93,60.65-49.24V0Z" opacity=".5" fill="#e6f7fb"></path>
+      <path d="M0,0V5.63C149.93,59,314.09,71.32,475.83,42.57c43-7.64,84.23-20.12,127.61-26.46,59-8.63,112.48,12.24,165.56,35.4C827.93,77.22,886,95.24,951.2,90c86.53-7,172.46-45.71,248.8-84.81V0Z" fill="#e6f7fb"></path>
+    </svg>
+  </div>
+</section>
+
+<!-- Why Sail with Bussola -->
+<section class="py-5 bg-ocean-50">
+  <div class="container py-4">
+    <div class="text-center mb-5">
+      <h2 class="font-weight-bold text-ocean-900">Why Sail with Bussola?</h2>
+      <p class="text-ocean-600 mx-auto" style="max-width: 600px;">We navigate thousands of cabin fares daily so your holiday starts with sunshine and savings.</p>
+    </div>
+
+    <div class="row">
+      <div class="col-md-4 mb-4">
+        <div class="card feature-card bg-white h-100 p-4 shadow-sm">
+          <div class="icon-box bg-ocean-100 text-ocean-600 mb-3">
+            <i class="fas fa-chart-line"></i>
+          </div>
+          <h5 class="font-weight-bold text-ocean-900">Cabin-by-Cabin Price Trends</h5>
+          <p class="text-ocean-600 mb-0">Compare Interior, Ocean View, Balcony, and Suite fares side-by-side with historical price charts.</p>
+        </div>
+      </div>
+
+      <div class="col-md-4 mb-4">
+        <div class="card feature-card bg-white h-100 p-4 shadow-sm">
+          <div class="icon-box mb-3" style="background-color: rgba(255, 107, 85, 0.16); color: #ff6b55;">
+            <i class="fas fa-percentage"></i>
+          </div>
+          <h5 class="font-weight-bold text-ocean-900">Top 50 Biggest Price Drops</h5>
+          <p class="text-ocean-600 mb-0">Instantly spot the 50 sailings with the steepest percentage discounts compared to their record highs.</p>
+        </div>
+      </div>
+
+      <div class="col-md-4 mb-4">
+        <div class="card feature-card bg-white h-100 p-4 shadow-sm">
+          <div class="icon-box mb-3" style="background-color: rgba(255, 209, 102, 0.35); color: #d97706;">
+            <i class="fas fa-bell"></i>
+          </div>
+          <h5 class="font-weight-bold text-ocean-900">Custom Port &amp; Fare Alerts</h5>
+          <p class="text-ocean-600 mb-0">Save must-pass-thru ports and target budgets—get notified the second your dream itinerary dips.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Fun Holiday Callout Banner -->
+<section class="py-5 position-relative text-white" style="background: linear-gradient(135deg, #004662 0%, #008cb0 100%); overflow: hidden;">
+  <img src="{% static 'photos/family-fun.jpg' %}" alt="Cruise Holiday Fun" class="position-absolute w-100 h-100" style="top:0; left:0; object-fit: cover; opacity: 0.18;">
+  <div class="container position-relative text-center py-3">
+    <h2 class="font-weight-bold mb-3">Ready for Fun on the High Seas?</h2>
+    <p class="text-ocean-100 mx-auto mb-4" style="max-width: 560px;">Create your free Bussola traveler profile to track specific ships, ports, and automatic fare drops.</p>
+    <a href="{% url 'users:preferences' %}" class="btn btn-coral btn-lg rounded-pill px-5 shadow">
+      Create Free Account <i class="fas fa-arrow-right ml-2"></i>
+    </a>
+  </div>
+</section>
+{% endblock %}

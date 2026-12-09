@@ -1,0 +1,142 @@
+<!-- Sunset Navigation Banner -->
+  <nav class="navbar navbar-expand-xl navbar-dark navbar-sunset sticky-top">
+    <div class="container-fluid px-lg-4">
+      <a class="navbar-brand d-flex align-items-center" href="{% url 'tracker:index' %}">
+        <span class="bg-white text-ocean-700 rounded-circle d-inline-flex align-items-center justify-content-center mr-2 shadow-sm" style="width:38px;height:38px;">
+          <i class="fas fa-compass text-warning"></i>
+        </span>
+        <span>Bussola</span>
+      </a>
+      <button class="navbar-toggler border-0" type="button" data-toggle="collapse" data-target="#bussolaNavbar" aria-controls="bussolaNavbar" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="bussolaNavbar">
+        <ul class="navbar-nav ml-auto align-items-xl-center small">
+          <li class="nav-item {% if request.resolver_match.url_name == 'results' %}active{% endif %}">
+            <a class="nav-link" href="{% url 'tracker:results' %}"><i class="fas fa-ship mr-1"></i>Find Cruises</a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'compare' %}active{% endif %}">
+            <a class="nav-link" href="{% url 'tracker:compare' %}"><i class="fas fa-columns mr-1"></i>Compare</a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'price_drop' %}active{% endif %}">
+            <a class="nav-link" href="{% url 'trips:price_drop' %}"><i class="fas fa-tags mr-1"></i>Price Drops</a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+            <a class="nav-link" href="{% url 'users:dashboard' %}"><i class="fas fa-tachometer-alt mr-1"></i>Dashboard</a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'alerts' %}active{% endif %}">
+            <a class="nav-link" href="{% url 'users:alerts' %}"><i class="fas fa-bell mr-1"></i>Alerts</a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'upgrade' %}active{% endif %}">
+            <a class="nav-link font-weight-bold text-warning" href="{% url 'users:upgrade' %}"><i class="fas fa-crown mr-1"></i>Upgrade Pro</a>
+          </li>
+          <li class="nav-item dropdown {% if request.resolver_match.url_name in 'about,contact,terms,policies' %}active{% endif %}">
+            <a class="nav-link dropdown-toggle" href="#" id="infoDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+              Company &amp; Legal
+            </a>
+            <div class="dropdown-menu dropdown-menu-right border-0 shadow rounded-xl" aria-labelledby="infoDropdown">
+              <a class="dropdown-item" href="{% url 'tracker:about' %}"><i class="fas fa-info-circle text-ocean-500 mr-2"></i>About Us</a>
+              <a class="dropdown-item" href="{% url 'tracker:contact' %}"><i class="fas fa-envelope text-ocean-500 mr-2"></i>Contact Us</a>
+              <div class="dropdown-divider"></div>
+              <a class="dropdown-item" href="{% url 'tracker:terms' %}"><i class="fas fa-file-contract text-ocean-500 mr-2"></i>Terms &amp; Conditions</a>
+              <a class="dropdown-item" href="{% url 'tracker:policies' %}"><i class="fas fa-shield-alt text-ocean-500 mr-2"></i>Company Policies</a>
+            </div>
+          </li>
+            <div style="display: flex; align-items: center; gap: 16px;">
+               {% if user.is_authenticated %}
+            <span style="background-color: #9f3a0f; padding: 4px 10px; border-radius: 6px; font-size: 0.9rem;">
+                User ID: <strong>{{ user.email }}</strong> ({{ user.username }})
+            </span>
+            <a href="{% url 'users:dashboard' %}" style="color: #93c5fd; text-decoration: none;">Dashboard</a>
+            <a href="{% url 'users:logout' %}" style="color: #f8f8f8; text-decoration: none;">Logout</a>
+                {% else %}
+           <a href="{% url 'users:login' %}" style="color: #42309b; text-decoration: none;">Login</a>
+            <a href="{% url 'users:register' %}" style="background-color: #3b82f6; color: #f9f9f9; padding: 6px 12px; border-radius: 6px; text-decoration: none;">
+                Sign Up
+            </a>
+                 {% endif %}
+            </div>
+         
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  {% if request.session.is_logged_in %}
+  <!-- Pop-up User Dashboard Modal when User Icon is Clicked -->
+  <div class="modal fade" id="userDashboardPopupModal" tabindex="-1" role="dialog" aria-labelledby="userDashboardPopupLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+      <div class="modal-content rounded-3xl border-0 shadow-lg overflow-hidden">
+        <div class="modal-header ocean-banner text-white border-0 py-4 px-4">
+          <div class="d-flex align-items-center">
+            <span class="bg-white text-ocean-800 rounded-circle d-inline-flex align-items-center justify-content-center mr-3 shadow-sm" style="width:46px;height:46px;">
+              <i class="fas fa-user fa-lg"></i>
+            </span>
+            <div>
+              <h5 class="modal-title font-weight-bold mb-0" id="userDashboardPopupLabel">
+                User Dashboard — {{ request.session.user_name|default:"Charlotte Chan" }}
+              </h5>
+              <small class="text-ocean-100">{{ request.session.user_email|default:"charlotte@example.com" }} &middot; Free Explorer Plan</small>
+            </div>
+          </div>
+          <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+
+        <div class="modal-body p-4 bg-ocean-50">
+          <div class="row text-center mb-4">
+            <div class="col-4">
+              <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+                <small class="text-ocean-500 font-weight-bold text-uppercase d-block">Currency</small>
+                <span class="h5 font-weight-bold text-ocean-800 mb-0">{{ request.session.user_prefs.currency|default:"HKD" }}</span>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+                <small class="text-ocean-500 font-weight-bold text-uppercase d-block">Active Alerts</small>
+                <span class="h5 font-weight-bold text-coral-500 mb-0">3</span>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+                <small class="text-ocean-500 font-weight-bold text-uppercase d-block">Trips</small>
+                <span class="h5 font-weight-bold text-ocean-800 mb-0">4</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border border-ocean-100 shadow-sm mb-3">
+            <h6 class="font-weight-bold text-ocean-900 mb-2"><i class="fas fa-sliders-h text-ocean-500 mr-2"></i>Saved Route &amp; Target Summary</h6>
+            <div class="small text-ocean-700">
+              <div class="mb-1"><strong>Departure:</strong> {{ request.session.user_prefs.departure_port|default:"Southampton, UK" }} &rarr; <strong>Destination:</strong> {{ request.session.user_prefs.destination_port|default:"Buenos Aires, Argentina" }}</div>
+              <div class="mb-1"><strong>Must Pass Through:</strong> {{ request.session.user_prefs.must_pass_ports|default:"Lisbon, Casablanca, Montevideo, Ushuaia" }}</div>
+              <div><strong>Target Budget:</strong> {{ request.session.user_prefs.target_min|default:"1100" }} – {{ request.session.user_prefs.target_max|default:"2200" }} {{ request.session.user_prefs.currency|default:"HKD" }}/pp</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm small">
+            <div class="font-weight-bold text-ocean-900 mb-1"><i class="fas fa-history text-coral-500 mr-2"></i>Latest Booking</div>
+            <div class="text-ocean-700">Symphony of the Seas &middot; 7-Night Eastern Caribbean (Mar 15 – 22, 2027) — <span class="badge badge-primary">Upcoming</span></div>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-white border-top border-ocean-100 d-flex justify-content-between align-items-center px-4 py-3">
+          <form method="POST" action="{% url 'users:logout' %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+              <i class="fas fa-sign-out-alt mr-1"></i> Logout
+            </button>
+          </form>
+          <div>
+            <button type="button" class="btn btn-link text-ocean-600 btn-sm mr-2" data-dismiss="modal">Close</button>
+            <a href="{% url 'users:dashboard' %}" class="btn btn-ocean btn-sm rounded-pill px-4 font-weight-bold">
+              Open Full Dashboard <i class="fas fa-arrow-right ml-1"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}

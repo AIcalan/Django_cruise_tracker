@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Company Policies – Bussola{% endblock %}
+
+{% block content %}
+<section class="ocean-banner py-5 text-center">
+  <div class="container py-2">
+    <h1 class="display-4 font-weight-bold mb-2">Company Policies</h1>
+    <p class="text-ocean-100 mb-0">Our commitment to data privacy, transparent fare rankings, cookie usage, and payment security.</p>
+  </div>
+</section>
+
+<div class="container py-5" style="max-width: 860px;">
+  <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 p-md-5 bg-white mb-4">
+    <div class="d-flex align-items-center mb-3">
+      <span class="icon-box bg-ocean-100 text-ocean-600 mr-3"><i class="fas fa-user-shield"></i></span>
+      <h4 class="font-weight-bold text-ocean-900 mb-0">Privacy &amp; Data Protection Policy</h4>
+    </div>
+    <p class="text-ocean-700 mb-0">We collect only the information necessary to deliver personalized cruise search results, save your preferred ports and ships, and dispatch fare drop notifications. Bussola never sells your personal email address, telephone number, or travel preferences to third-party advertisers.</p>
+  </div>
+
+  <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 p-md-5 bg-white mb-4">
+    <div class="d-flex align-items-center mb-3">
+      <span class="icon-box bg-ocean-100 text-ocean-600 mr-3"><i class="fas fa-balance-scale"></i></span>
+      <h4 class="font-weight-bold text-ocean-900 mb-0">Editorial &amp; Price Ranking Independence</h4>
+    </div>
+    <p class="text-ocean-700 mb-0">Our Top 50 Price Drops and search results are ranked algorithmically based on verified historical cabin fares. Cruise lines cannot pay to alter their percentage discount ranking or inflate record-high reference prices.</p>
+  </div>
+
+  <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 p-md-5 bg-white mb-4">
+    <div class="d-flex align-items-center mb-3">
+      <span class="icon-box bg-ocean-100 text-ocean-600 mr-3"><i class="fas fa-lock"></i></span>
+      <h4 class="font-weight-bold text-ocean-900 mb-0">Payment &amp; Refund Policy (Stripe)</h4>
+    </div>
+    <p class="text-ocean-700 mb-0">All Pro Plan payments are processed securely through PCI-DSS Level 1 compliant Stripe Checkout. Bussola does not store raw credit card numbers on our servers. Annual plan subscribers may request a full refund within 14 days of initial purchase if no Pro export or priority SMS alerts have been utilized.</p>
+  </div>
+
+  <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 p-md-5 bg-white">
+    <div class="d-flex align-items-center mb-3">
+      <span class="icon-box bg-ocean-100 text-ocean-600 mr-3"><i class="fas fa-cookie-bite"></i></span>
+      <h4 class="font-weight-bold text-ocean-900 mb-0">Cookie &amp; Session Policy</h4>
+    </div>
+    <p class="text-ocean-700 mb-0">Bussola uses essential session cookies to remember your selected comparison voyages, currency display settings, and authenticated login state.</p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Symphony of the Seas – Cruise Details | Bussola{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<!-- Breadcrumb -->
+<div class="bg-white border-bottom border-ocean-100 py-2">
+  <div class="container small text-ocean-500">
+    <a href="{% url 'tracker:index' %}" class="text-ocean-600">Home</a> &rsaquo;
+    <a href="{% url 'tracker:results' %}" class="text-ocean-600">Search Results</a> &rsaquo;
+    <span class="text-ocean-900 font-weight-bold">7-Night Eastern Caribbean</span>
+  </div>
+</div>
+
+<div class="container py-5">
+  <div class="row">
+    <!-- Left Main Column -->
+    <div class="col-lg-8 mb-4">
+      <!-- Ship Hero Card -->
+      <div class="position-relative rounded-2xl overflow-hidden shadow mb-4" style="height: 360px;">
+        <img src="{% static 'photos/sunset-ship.jpg' %}" alt="Symphony of the Seas" class="w-100 h-100" style="object-fit: cover;">
+        <span class="drop-badge position-absolute shadow" style="top: 16px; left: 16px;">-28.1% FROM RECORD HIGH</span>
+        <div class="position-absolute w-100 p-4 text-white" style="bottom: 0; left: 0; background: linear-gradient(to top, rgba(0,18,32,0.88), transparent);">
+          <div class="small text-ocean-200 font-weight-bold text-uppercase">Royal Caribbean International</div>
+          <h1 class="h2 font-weight-bold mb-1">Symphony of the Seas</h1>
+          <p class="mb-0 text-ocean-100">7-Night Eastern Caribbean &amp; Perfect Day &middot; Mar 15 – 22, 2027</p>
+        </div>
+      </div>
+
+      <!-- Quick Stats Grid -->
+      <div class="row text-center mb-4">
+        <div class="col-6 col-sm-3 mb-3">
+          <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+            <div class="h4 font-weight-bold text-ocean-700 mb-0">7</div>
+            <small class="text-ocean-500 text-uppercase font-weight-bold">Nights</small>
+          </div>
+        </div>
+        <div class="col-6 col-sm-3 mb-3">
+          <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+            <div class="h4 font-weight-bold text-ocean-700 mb-0">4</div>
+            <small class="text-ocean-500 text-uppercase font-weight-bold">Ports of Call</small>
+          </div>
+        </div>
+        <div class="col-6 col-sm-3 mb-3">
+          <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+            <div class="h4 font-weight-bold text-ocean-700 mb-0">Miami</div>
+            <small class="text-ocean-500 text-uppercase font-weight-bold">Roundtrip</small>
+          </div>
+        </div>
+        <div class="col-6 col-sm-3 mb-3">
+          <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+            <div class="h4 font-weight-bold text-ocean-700 mb-0">228,081</div>
+            <small class="text-ocean-500 text-uppercase font-weight-bold">Gross Tons</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Price Trend Chart Card -->
+      <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+          <div>
+            <h4 class="font-weight-bold text-ocean-900 mb-0">Historical Price Trend</h4>
+            <small class="text-ocean-500">Comparing current fare against record-highest price ($1,459)</small>
+          </div>
+          <span class="badge badge-pill bg-ocean-100 text-ocean-700 px-3 py-2">Balcony Cabin (USD/pp)</span>
+        </div>
+        <div style="height: 270px;">
+          <canvas id="priceTrendChart"></canvas>
+        </div>
+        <div class="alert bg-ocean-50 border-ocean-200 text-ocean-800 small mt-3 mb-0 rounded-xl">
+          <i class="fas fa-info-circle text-ocean-600 mr-1"></i>
+          <strong>Good time to book:</strong> Today's Balcony fare ($1,049) is <strong>$410 below</strong> its record high of $1,459.
+        </div>
+      </div>
+
+      <!-- Day-by-Day Itinerary -->
+      <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
+        <h4 class="font-weight-bold text-ocean-900 mb-4">Day-by-Day Itinerary</h4>
+        <div class="timeline-item">
+          <span class="timeline-dot"></span>
+          <div class="font-weight-bold text-ocean-900">Day 1 &middot; Mar 15 &middot; Miami, Florida</div>
+          <small class="text-ocean-500">Departs at 4:00 PM</small>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-dot"></span>
+          <div class="font-weight-bold text-ocean-900">Day 2 &middot; Mar 16 &middot; Cruising at Sea</div>
+          <small class="text-ocean-500">Enjoy onboard pools, surf simulator &amp; ocean views</small>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-dot"></span>
+          <div class="font-weight-bold text-ocean-900">Day 3 &middot; Mar 17 &middot; Perfect Day at CocoCay, Bahamas</div>
+          <small class="text-ocean-500">8:00 AM – 5:00 PM</small>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-dot"></span>
+          <div class="font-weight-bold text-ocean-900">Day 4 &middot; Mar 18 &middot; Charlotte Amalie, St. Thomas</div>
+          <small class="text-ocean-500">11:00 AM – 7:00 PM</small>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-dot"></span>
+          <div class="font-weight-bold text-ocean-900">Day 5 &middot; Mar 19 &middot; Philipsburg, St. Maarten</div>
+          <small class="text-ocean-500">8:00 AM – 5:00 PM</small>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-dot"></span>
+          <div class="font-weight-bold text-ocean-900">Day 6 &middot; Mar 20 – 21 &middot; Cruising at Sea</div>
+          <small class="text-ocean-500">Relaxing sea days returning to Florida</small>
+        </div>
+        <div class="timeline-item">
+          <span class="timeline-dot"></span>
+          <div class="font-weight-bold text-ocean-900">Day 8 &middot; Mar 22 &middot; Miami, Florida</div>
+          <small class="text-ocean-500">Arrives at 6:00 AM</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Sticky Pricing Sidebar -->
+    <div class="col-lg-4">
+      <div class="card border-ocean-100 rounded-2xl shadow overflow-hidden sticky-top" style="top: 90px;">
+        <div class="p-4 text-white" style="background: linear-gradient(135deg, #008cb0 0%, #00afd7 100%);">
+          <small class="text-uppercase font-weight-bold" style="opacity: 0.9;">Starting Fare</small>
+          <div class="display-4 font-weight-bold mb-0">$649 <span class="h6 font-weight-normal">/pp</span></div>
+          <small style="opacity: 0.85;">Interior cabin &middot; Port taxes included</small>
+        </div>
+        <div class="card-body p-4">
+          <h6 class="font-weight-bold text-ocean-900 mb-3">All Cabin Categories</h6>
+          <ul class="list-group list-group-flush mb-4 small">
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span><i class="fas fa-bed text-ocean-500 mr-2"></i>Interior</span>
+              <strong class="text-ocean-800 h6 mb-0">$649</strong>
+            </li>
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span><i class="fas fa-water text-ocean-500 mr-2"></i>Ocean View</span>
+              <strong class="text-ocean-800 h6 mb-0">$799</strong>
+            </li>
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span><i class="fas fa-sun text-warning mr-2"></i>Balcony <span class="badge bg-sun-400 text-ocean-900 ml-1">Best Value</span></span>
+              <strong class="text-ocean-800 h6 mb-0">$1,049</strong>
+            </li>
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span><i class="fas fa-crown text-coral-500 mr-2"></i>Suite</span>
+              <strong class="text-ocean-800 h6 mb-0">$1,899</strong>
+            </li>
+          </ul>
+
+          <a href="#" class="btn btn-ocean btn-block py-3 rounded-xl font-weight-bold mb-2 shadow-sm">
+            Book on Cruise Line Site <i class="fas fa-external-link-alt ml-1"></i>
+          </a>
+          <a href="{% url 'users:alerts' %}" class="btn btn-outline-ocean btn-block py-2 rounded-xl">
+            <i class="far fa-bell mr-1"></i> Track Price Alert
+          </a>
+          <p class="text-center text-ocean-400 small mt-3 mb-0">Fares refreshed hourly via Bussola Engine</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const ctx = document.getElementById('priceTrendChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: ['Jun 2026', 'Jul 2026', 'Aug 2026', 'Sep 2026 (Peak)', 'Oct 2026', 'Nov 2026', 'Dec 2026'],
+      datasets: [
+        {
+          label: 'Balcony Fare ($)',
+          data: [1190, 1260, 1380, 1459, 1290, 1140, 1049],
+          borderColor: '#00afd7',
+          backgroundColor: 'rgba(0, 175, 215, 0.14)',
+          borderWidth: 3,
+          fill: true,
+          tension: 0.35,
+          pointBackgroundColor: '#008cb0',
+          pointRadius: 5
+        },
+        {
+          label: 'Interior Fare ($)',
+          data: [780, 810, 890, 920, 820, 710, 649],
+          borderColor: '#ff6b55',
+          borderDash: [5, 5],
+          borderWidth: 2,
+          fill: false,
+          tension: 0.35,
+          pointRadius: 4
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: {
+          ticks: { callback: value => '$' + value }
+        }
+      }
+    }
+  });
+</script>
+{% endblock %}

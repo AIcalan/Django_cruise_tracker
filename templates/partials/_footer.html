@@ -1,0 +1,47 @@
+ <!-- Ocean Footer -->
+  <footer class="footer-ocean pt-5 pb-4 mt-auto">
+    <div class="container">
+      <div class="row">
+        <div class="col-md-4 mb-4">
+          <div class="d-flex align-items-center mb-3">
+            <span class="bg-white text-ocean-700 rounded-circle d-inline-flex align-items-center justify-content-center mr-2" style="width:34px;height:34px;">
+              <i class="fas fa-compass text-warning"></i>
+            </span>
+            <span class="font-display font-weight-bold h4 text-white mb-0">Bussola</span>
+          </div>
+          <p class="small text-ocean-300">Your trusted compass to the best cruise deals, side-by-side voyage comparisons, and real-time fare drop alerts across the seven seas.</p>
+        </div>
+        <div class="col-6 col-md-2 mb-4">
+          <h6 class="text-white font-weight-bold mb-3">Explore</h6>
+          <ul class="list-unstyled small">
+            <li class="mb-2"><a href="{% url 'tracker:results' %}">Find Cruises</a></li>
+            <li class="mb-2"><a href="{% url 'tracker:compare' %}">Compare Voyages</a></li>
+            <li class="mb-2"><a href="{% url 'trips:price_drop' %}">Top 50 Price Drops</a></li>
+          </ul>
+        </div>
+        <div class="col-6 col-md-3 mb-4">
+          <h6 class="text-white font-weight-bold mb-3">Account &amp; Plans</h6>
+          <ul class="list-unstyled small">
+            <li class="mb-2"><a href="{% url 'users:dashboard' %}">User Dashboard</a></li>
+            <li class="mb-2"><a href="{% url 'users:alerts' %}">Price Alerts</a></li>
+            <li class="mb-2"><a href="{% url 'users:login' %}">Log In</a></li>
+            <li class="mb-2"><a href="{% url 'users:signup' %}">Sign Up</a></li>
+            <li class="mb-2"><a href="{% url 'users:upgrade' %}">Upgrade to Pro</a></li>
+          </ul>
+        </div>
+        <div class="col-md-3 mb-4">
+          <h6 class="text-white font-weight-bold mb-3">Company &amp; Policies</h6>
+          <ul class="list-unstyled small">
+            <li class="mb-2"><a href="{% url 'tracker:about' %}">About Bussola</a></li>
+            <li class="mb-2"><a href="{% url 'tracker:contact' %}">Contact Us</a></li>
+            <li class="mb-2"><a href="{% url 'tracker:terms' %}">Terms &amp; Conditions</a></li>
+            <li class="mb-2"><a href="{% url 'tracker:policies' %}">Company Policies</a></li>
+          </ul>
+        </div>
+      </div>
+      <hr class="border-ocean-800">
+      <div class="text-center small text-ocean-400">
+        &copy; 2026 Bussola Cruise Comparison. Built for sun-seekers &amp; ocean explorers.
+      </div>
+    </div>
+  </footer>

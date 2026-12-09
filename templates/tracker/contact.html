@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}Contact Us – Bussola{% endblock %}
+
+{% block content %}
+<section class="ocean-banner py-5 text-center">
+  <div class="container py-2">
+    <h1 class="display-4 font-weight-bold mb-2">Contact Bussola</h1>
+    <p class="lead text-ocean-100 mx-auto mb-0" style="max-width: 600px;">
+      Have a question about a sailing, a price alert, or partnering with us? Drop us a message!
+    </p>
+  </div>
+</section>
+
+<div class="container py-5" style="max-width: 960px;">
+  <div class="row">
+    <div class="col-lg-7 mb-4">
+      <div class="card border-ocean-100 rounded-3xl shadow-sm p-4 p-md-5 bg-white">
+        <h4 class="font-weight-bold text-ocean-900 mb-4">Send Us a Message</h4>
+        <form method="POST" action="{% url 'tracker:contact' %}">
+          {% csrf_token %}
+          <div class="form-group">
+            <label class="small font-weight-bold text-ocean-700">Your Name</label>
+            <input type="text" name="name" class="form-control rounded-xl" placeholder="Full name" required>
+          </div>
+          <div class="form-group">
+            <label class="small font-weight-bold text-ocean-700">Email Address</label>
+            <input type="email" name="email" class="form-control rounded-xl" placeholder="you@example.com" required>
+          </div>
+          <div class="form-group">
+            <label class="small font-weight-bold text-ocean-700">Topic</label>
+            <select name="subject" class="custom-select rounded-xl">
+              <option>Cruise Search &amp; Fare Inquiry</option>
+              <option>Price Alert Support</option>
+              <option>Cruise Line / Travel Partnership</option>
+              <option>General Feedback</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="small font-weight-bold text-ocean-700">Message</label>
+            <textarea name="message" rows="4" class="form-control rounded-xl" placeholder="How can our crew help you today?" required></textarea>
+          </div>
+          <button type="submit" class="btn btn-ocean btn-lg rounded-pill px-5 font-weight-bold shadow-sm">
+            Send Message <i class="fas fa-paper-plane ml-2"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card border-ocean-100 rounded-3xl shadow-sm p-4 bg-white mb-4">
+        <h5 class="font-weight-bold text-ocean-900 mb-3">Crew Support Desk</h5>
+        <p class="small text-ocean-600 mb-3">Our voyage specialists respond within 24 hours, Monday through Saturday.</p>
+        <ul class="list-unstyled small text-ocean-800 mb-0">
+          <li class="mb-3"><i class="fas fa-envelope text-ocean-500 mr-2"></i> ahoy@bussolacruises.com</li>
+          <li class="mb-3"><i class="fas fa-phone-alt text-ocean-500 mr-2"></i> +852 3000 8822 / +1 (800) 555-0194</li>
+          <li><i class="fas fa-anchor text-coral-500 mr-2"></i> Harbourfront Marine Tower, Victoria Harbour</li>
+        </ul>
+      </div>
+
+      <div class="card border-0 rounded-3xl p-4 text-white shadow-sm" style="background: linear-gradient(135deg, #f97316 0%, #f43f5e 100%);">
+        <h5 class="font-weight-bold mb-2">Want Instant Fare Alerts?</h5>
+        <p class="small mb-3" style="opacity: 0.95;">Set your preferred departure ports and budget once—Bussola monitors prices 24/7 for you.</p>
+        <a href="{% url 'users:preferences' %}" class="btn btn-light btn-sm rounded-pill font-weight-bold text-ocean-900 px-4">
+          Set Preferences
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

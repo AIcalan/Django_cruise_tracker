@@ -1,0 +1,60 @@
+{% extends "base.html" %} 
+{% load static %}
+{% load humanize %}
+{% block title%}
+{% comment %} {% block title %}About Us – Bussola Cruise Comparison{% endblock %} {% endcomment %}
+{{listing.title | title}}
+{% endblock %}
+{% block content %}
+<section class="ocean-banner py-5 text-center">
+  <div class="container py-3">
+    <h1 class="display-4 font-weight-bold mb-2">About Bussola</h1>
+    <p class="lead text-ocean-100 mx-auto mb-0" style="max-width: 650px;">
+      Named after the Italian word for <em>compass</em>, Bussola guides travelers to unforgettable ocean adventures at the fairest fares.
+    </p>
+  </div>
+</section>
+
+<div class="container py-5">
+  <div class="row align-items-center mb-5">
+    <div class="col-lg-6 mb-4 mb-lg-0">
+      <img src="{% static 'photos/family-fun.jpg' %}" alt="Happy Cruise Travelers" class="img-fluid rounded-3xl shadow">
+    </div>
+    <div class="col-lg-6 pl-lg-5">
+      <span class="text-uppercase small font-weight-bold text-ocean-500">Our Story</span>
+      <h2 class="font-weight-bold text-ocean-900 mt-1 mb-3">Making Cruise Planning Transparent &amp; Joyful</h2>
+      <p class="text-ocean-700">
+        Cruise fares fluctuate constantly across cabin tiers, itineraries, and seasons. We built Bussola so every holidaymaker—whether booking a 5-night sunny Caribbean escape or a bucket-list voyage past Antarctica—can see true historical pricing at a glance.
+      </p>
+      <p class="text-ocean-700 mb-4">
+        Powered by real-time fare tracking, Bussola highlights genuine price drops against record highs and alerts you the moment your preferred ports go on sale.
+      </p>
+      <a href="{% url 'tracker:results' %}" class="btn btn-ocean rounded-pill px-4 py-2">Explore Sailings</a>
+    </div>
+  </div>
+
+  <div class="row text-center">
+    <div class="col-md-4 mb-4">
+      <div class="card border-ocean-100 rounded-2xl p-4 h-100 shadow-sm">
+        <div class="h2 font-weight-bold text-ocean-600">12,000+</div>
+        <div class="font-weight-bold text-ocean-900 mb-1">Global Sailings</div>
+        <p class="small text-ocean-600 mb-0">Tracked daily across major ocean and scenic cruise lines.</p>
+      </div>
+    </div>
+    <div class="col-md-4 mb-4">
+      <div class="card border-ocean-100 rounded-2xl p-4 h-100 shadow-sm">
+        <div class="h2 font-weight-bold text-coral-500">Top 50</div>
+        <div class="font-weight-bold text-ocean-900 mb-1">Daily Drop Rankings</div>
+        <p class="small text-ocean-600 mb-0">Automatically ranked against verified record-high cabin prices.</p>
+      </div>
+    </div>
+    <div class="col-md-4 mb-4">
+      <div class="card border-ocean-100 rounded-2xl p-4 h-100 shadow-sm">
+        <div class="h2 font-weight-bold text-warning">100% Free</div>
+        <div class="font-weight-bold text-ocean-900 mb-1">Price Drop Alerts</div>
+        <p class="small text-ocean-600 mb-0">Custom port &amp; budget alerts delivered straight to your inbox.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}My Price Alerts – Bussola{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h2 font-weight-bold text-ocean-900 mb-1">My Price Alerts</h1>
+      <p class="text-ocean-600 mb-0">Track specific sailings and adjust your target alert thresholds anytime.</p>
+    </div>
+    <button type="button" class="btn btn-ocean rounded-pill px-4 py-2 shadow-sm mt-3 mt-sm-0" data-toggle="modal" data-target="#addAlertModal">
+      <i class="fas fa-plus mr-1"></i> Add New Cruise Alert
+    </button>
+  </div>
+
+  <!-- Triggered Alert Highlight -->
+  <div class="card border-coral-500 rounded-2xl shadow-sm mb-4" style="border-width: 2px;">
+    <div class="card-body p-4">
+      <div class="row align-items-center">
+        <div class="col-md-2 mb-3 mb-md-0">
+          <img src="{% static 'photos/cabin.jpg' %}" alt="Norwegian Prima" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+        </div>
+        <div class="col-md-7 mb-3 mb-md-0">
+          <span class="drop-badge mb-2"><i class="fas fa-bolt mr-1"></i> TARGET PRICE REACHED!</span>
+          <h5 class="font-weight-bold text-ocean-900 mb-1">Norwegian Prima &middot; 10-Night Mediterranean</h5>
+          <p class="small text-ocean-600 mb-2">Departure: May 12, 2027 &middot; Cabin: Balcony</p>
+          <div class="small">
+            <span class="mr-3">Current Fare: <strong class="text-coral-500 h6">$1,299</strong></span>
+            <span>Your Target: <strong class="text-ocean-800">&le; $1,350</strong></span>
+          </div>
+        </div>
+        <div class="col-md-3 text-md-right">
+          <a href="{% url 'tracker:detail' 3 %}" class="btn btn-coral btn-sm rounded-pill px-4 mb-2 btn-block">View Deal</a>
+          <button class="btn btn-outline-danger btn-sm rounded-pill px-4 btn-block">Remove Alert</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Alert 2 -->
+  <div class="card border-ocean-100 rounded-2xl shadow-sm mb-4">
+    <div class="card-body p-4">
+      <div class="row align-items-center">
+        <div class="col-md-2 mb-3 mb-md-0">
+          <img src="{% static 'photos/sunset-ship.jpg' %}" alt="Celebrity Equinox" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+        </div>
+        <div class="col-md-7 mb-3 mb-md-0">
+          <span class="badge badge-success px-3 py-1 rounded-pill mb-2">Active Tracking</span>
+          <h5 class="font-weight-bold text-ocean-900 mb-1">Celebrity Equinox &middot; 14-Night Argentina &amp; Antarctica</h5>
+          <p class="small text-ocean-600 mb-2">Departure: Jan 18, 2028 &middot; Cabin: Balcony</p>
+          <div class="form-inline small">
+            <span class="mr-3">Current Fare: <strong class="text-ocean-800">$1,899</strong></span>
+            <label class="mr-2 text-ocean-600">Target Alert ($):</label>
+            <input type="number" class="form-control form-control-sm mr-2" value="1750" style="width: 100px;">
+            <button class="btn btn-sm btn-outline-ocean rounded-pill px-3">Update</button>
+          </div>
+        </div>
+        <div class="col-md-3 text-md-right">
+          <a href="{% url 'tracker:detail' 2 %}" class="btn btn-ocean btn-sm rounded-pill px-4 mb-2 btn-block">Cruise Details</a>
+          <button class="btn btn-outline-danger btn-sm rounded-pill px-4 btn-block">Remove Alert</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Alert Modal -->
+<div class="modal fade" id="addAlertModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content rounded-2xl border-0 shadow">
+      <div class="modal-header bg-ocean-700 text-white">
+        <h5 class="modal-title font-weight-bold">Add Cruise Price Alert</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form method="POST" action="{% url 'users:alerts' %}">
+        {% csrf_token %}
+        <div class="modal-body p-4">
+          <div class="form-group">
+            <label class="small font-weight-bold text-ocean-700">Cruise Ship / Sailing</label>
+            <input type="text" name="cruise_name" class="form-control" placeholder="e.g. Symphony of the Seas - Mar 15, 2027" required>
+          </div>
+          <div class="form-group">
+            <label class="small font-weight-bold text-ocean-700">Cabin Category</label>
+            <select name="cabin_type" class="custom-select">
+              <option>Any Cabin</option>
+              <option>Interior</option>
+              <option>Ocean View</option>
+              <option>Balcony</option>
+              <option>Suite</option>
+            </select>
+          </div>
+          <div class="form-group mb-0">
+            <label class="small font-weight-bold text-ocean-700">Notify me when fare drops below (USD)</label>
+            <input type="number" name="target_price" class="form-control" placeholder="950" required>
+          </div>
+        </div>
+        <div class="modal-footer bg-ocean-50">
+          <button type="button" class="btn btn-link text-ocean-600" data-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-ocean rounded-pill px-4">Save Alert</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

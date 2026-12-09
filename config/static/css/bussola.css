@@ -1,0 +1,418 @@
+/* Bussola Custom Ocean & Sunset Holiday Theme (Bootstrap v4.6 Companion) */
+:root {
+  --ocean-50: #e6f7fb;
+  --ocean-100: #cceff7;
+  --ocean-200: #99dfef;
+  --ocean-300: #66cfe7;
+  --ocean-400: #33bfdf;
+  --ocean-500: #00afd7;
+  --ocean-600: #008cb0;
+  --ocean-700: #006989;
+  --ocean-800: #004662;
+  --ocean-900: #00233b;
+  --ocean-950: #001220;
+  --coral-400: #ff7e6b;
+  --coral-500: #ff6b55;
+  --coral-600: #e55a47;
+  --sun-400: #ffd166;
+  --sun-500: #ffc233;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ocean-900);
+  background-color: var(--ocean-50);
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, h5, h6, .font-display {
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Color Utilities */
+.bg-ocean-50 { background-color: var(--ocean-50) !important; }
+.bg-ocean-100 { background-color: var(--ocean-100) !important; }
+.bg-ocean-500 { background-color: var(--ocean-500) !important; }
+.bg-ocean-600 { background-color: var(--ocean-600) !important; }
+.bg-ocean-700 { background-color: var(--ocean-700) !important; }
+.bg-ocean-800 { background-color: var(--ocean-800) !important; }
+.bg-ocean-900 { background-color: var(--ocean-900) !important; }
+
+.text-ocean-200 { color: var(--ocean-200) !important; }
+.text-ocean-300 { color: var(--ocean-300) !important; }
+.text-ocean-400 { color: var(--ocean-400) !important; }
+.text-ocean-500 { color: var(--ocean-500) !important; }
+.text-ocean-600 { color: var(--ocean-600) !important; }
+.text-ocean-700 { color: var(--ocean-700) !important; }
+.text-ocean-800 { color: var(--ocean-800) !important; }
+.text-ocean-900 { color: var(--ocean-900) !important; }
+
+.text-coral-500 { color: var(--coral-500) !important; }
+.bg-coral-500 { background-color: var(--coral-500) !important; }
+.bg-sun-400 { background-color: var(--sun-400) !important; }
+.bg-sun-500 { background-color: var(--sun-500) !important; }
+
+.border-ocean-100 { border-color: var(--ocean-100) !important; }
+.border-ocean-200 { border-color: var(--ocean-200) !important; }
+.border-ocean-300 { border-color: var(--ocean-300) !important; }
+.border-ocean-500 { border-color: var(--ocean-500) !important; }
+.border-ocean-800 { border-color: var(--ocean-800) !important; }
+
+/* Sunset Navigation Banner */
+.navbar-sunset {
+  background: linear-gradient(90deg, #f97316 0%, #f43f5e 52%, rgba(251, 191, 36, 0.94) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 20px rgba(244, 63, 94, 0.25);
+}
+
+.navbar-sunset .navbar-brand {
+  font-family: 'Poppins', sans-serif;
+  font-weight: 700;
+  font-size: 1.45rem;
+  color: #ffffff !important;
+  letter-spacing: -0.02em;
+}
+
+.navbar-sunset .nav-link {
+  color: rgba(255, 255, 255, 0.95) !important;
+  font-weight: 500;
+  padding: 0.5rem 0.9rem !important;
+  border-radius: 999px;
+  transition: all 0.2s ease;
+}
+
+.navbar-sunset .nav-link:hover,
+.navbar-sunset .nav-item.active .nav-link {
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Buttons */
+.btn-ocean {
+  background: linear-gradient(135deg, #00afd7 0%, #008cb0 100%);
+  border: none;
+  color: #ffffff !important;
+  font-weight: 600;
+  transition: all 0.25s ease;
+}
+
+.btn-ocean:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px -5px rgba(0, 175, 215, 0.5);
+  color: #ffffff !important;
+}
+
+.btn-coral {
+  background: linear-gradient(135deg, #ff6b55 0%, #e55a47 100%);
+  border: none;
+  color: #ffffff !important;
+  font-weight: 600;
+  transition: all 0.25s ease;
+}
+
+.btn-coral:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px -5px rgba(255, 107, 85, 0.45);
+  color: #ffffff !important;
+}
+
+.btn-outline-ocean {
+  border: 2px solid var(--ocean-500);
+  color: var(--ocean-600);
+  font-weight: 600;
+  background: transparent;
+  transition: all 0.2s ease;
+}
+
+.btn-outline-ocean:hover {
+  background-color: var(--ocean-50);
+  color: var(--ocean-800);
+}
+
+/* Hero Section with Video Background */
+.hero-section {
+  position: relative;
+  min-height: 92vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 6.5rem;
+  padding-bottom: 6.5rem;
+  overflow: hidden;
+  background: #00233b;
+}
+
+.hero-video-container {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.hero-video-container video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.hero-overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(180deg, rgba(0, 35, 59, 0.52) 0%, rgba(0, 70, 110, 0.42) 100%);
+  z-index: 1;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+}
+
+.gradient-holiday-text {
+  background: linear-gradient(90deg, #ffd166 0%, #ff7e6b 50%, #66cfe7 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.search-glass-card {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-radius: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 25px 50px -12px rgba(0, 35, 59, 0.4);
+}
+
+.search-glass-card .form-control,
+.search-glass-card .custom-select {
+  background-color: var(--ocean-50);
+  border: 1px solid var(--ocean-200);
+  border-radius: 0.75rem;
+  color: var(--ocean-900);
+  font-weight: 500;
+  height: calc(2.75rem + 2px);
+}
+
+.search-glass-card .form-control:focus,
+.search-glass-card .custom-select:focus {
+  border-color: var(--ocean-500);
+  box-shadow: 0 0 0 0.2rem rgba(0, 175, 215, 0.25);
+}
+
+/* Wave Divider */
+.wave-divider {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  line-height: 0;
+  z-index: 2;
+}
+
+.wave-divider svg {
+  position: relative;
+  display: block;
+  width: calc(100% + 1.3px);
+  height: 75px;
+}
+
+/* Cards & Hover Effects */
+.rounded-2xl { border-radius: 1.25rem !important; }
+.rounded-3xl { border-radius: 1.75rem !important; }
+.rounded-pill-custom { border-radius: 50rem !important; }
+
+.cruise-card {
+  border-radius: 1.25rem;
+  border: 1px solid var(--ocean-100);
+  overflow: hidden;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.cruise-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px -12px rgba(0, 70, 110, 0.2) !important;
+}
+
+.feature-card {
+  border-radius: 1.25rem;
+  border: 1px solid var(--ocean-100);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.feature-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 36px -10px rgba(0, 110, 145, 0.16) !important;
+}
+
+.icon-box {
+  width: 56px;
+  height: 56px;
+  border-radius: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.cabin-pill {
+  background-color: var(--ocean-100);
+  color: var(--ocean-700);
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 50rem;
+  display: inline-block;
+}
+
+.drop-badge {
+  background: linear-gradient(135deg, #ff6b55 0%, #e55a47 100%);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 50rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.82rem;
+  display: inline-block;
+}
+
+/* Subpage Ocean Hero Banner */
+.ocean-banner {
+  background: linear-gradient(135deg, #004662 0%, #006989 55%, #00afd7 100%);
+  color: #ffffff;
+}
+
+/* Itinerary Timeline */
+.timeline-item {
+  position: relative;
+  padding-left: 1.75rem;
+  padding-bottom: 1.25rem;
+  border-left: 2px solid var(--ocean-200);
+}
+
+.timeline-item:last-child {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+
+.timeline-dot {
+  position: absolute;
+  left: -7px;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--ocean-500);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px var(--ocean-200);
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.25); }
+}
+
+.pulse-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: pulseDot 2s infinite;
+}
+
+.footer-ocean {
+  background-color: var(--ocean-900);
+  color: var(--ocean-200);
+}
+
+.footer-ocean a {
+  color: var(--ocean-200);
+  transition: color 0.2s ease;
+}
+
+.footer-ocean a:hover {
+  color: #ffd166;
+  text-decoration: none;
+}
+
+/* Floating Compare Bar on Search Results */
+.compare-floating-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: rgba(0, 35, 59, 0.96);
+  backdrop-filter: blur(10px);
+  color: #ffffff;
+  z-index: 1040;
+  border-top: 2px solid var(--ocean-400);
+  box-shadow: 0 -10px 30px rgba(0, 18, 32, 0.35);
+  transition: transform 0.25s ease;
+}
+
+.compare-floating-bar.d-none-bar {
+  transform: translateY(105%);
+}
+
+/* Social Login Buttons */
+.btn-social-google {
+  background-color: #ffffff;
+  color: #3c4043;
+  border: 1px solid #dadce0;
+  font-weight: 600;
+}
+.btn-social-google:hover {
+  background-color: #f8f9fa;
+  color: #202124;
+}
+
+.btn-social-apple {
+  background-color: #000000;
+  color: #ffffff;
+  border: 1px solid #000000;
+  font-weight: 600;
+}
+.btn-social-apple:hover {
+  background-color: #1c1c1e;
+  color: #ffffff;
+}
+
+.btn-social-facebook {
+  background-color: #1877f2;
+  color: #ffffff;
+  border: 1px solid #1877f2;
+  font-weight: 600;
+}
+.btn-social-facebook:hover {
+  background-color: #166fe5;
+  color: #ffffff;
+}
+
+/* Pro Pricing Card Highlight */
+.pro-plan-card {
+  border: 2px solid var(--ocean-500) !important;
+  box-shadow: 0 22px 45px -12px rgba(0, 175, 215, 0.28) !important;
+}
+
+.pro-plan-header {
+  background: linear-gradient(135deg, #004662 0%, #008cb0 55%, #00afd7 100%);
+  color: #ffffff;
+}
+
+.table-compare th {
+  width: 22%;
+  background-color: var(--ocean-50);
+  color: var(--ocean-800);
+  font-weight: 600;
+  vertical-align: middle;
+}
+.table-compare td {
+  width: 26%;
+  vertical-align: middle;
+}

@@ -1,6 +1,115 @@
-<h2>Sign Up</h2>
-<form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Register</button>
-</form>
+{% extends 'base.html' %}
+
+{% block title %}Create Account – Bussola{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 640px;">
+  <div class="card border-ocean-100 rounded-3xl shadow overflow-hidden bg-white">
+    <div class="ocean-banner p-4 text-center">
+      <h1 class="h3 font-weight-bold mb-1">Create Your Bussola Account</h1>
+      <p class="small text-ocean-100 mb-0">Save dream routes, track cabin price drops, and sync alerts across devices.</p>
+    </div>
+
+    <div class="p-4 p-md-5">
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}success{% endif %} alert-dismissible fade show rounded-xl small" role="alert">
+            {{ message }}
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      <!-- Social Sign-In Buttons -->
+      <div class="mb-4">
+        <button type="button" class="btn btn-social-google btn-block rounded-pill py-2 mb-2 shadow-sm">
+          <i class="fab fa-google text-danger mr-2"></i> Continue with Google
+        </button>
+        <button type="button" class="btn btn-social-apple btn-block rounded-pill py-2 mb-2 shadow-sm">
+          <i class="fab fa-apple mr-2"></i> Continue with Apple
+        </button>
+        <button type="button" class="btn btn-social-facebook btn-block rounded-pill py-2 shadow-sm">
+          <i class="fab fa-facebook-f mr-2"></i> Continue with Facebook
+        </button>
+      </div>
+
+      <div class="d-flex align-items-center my-4">
+        <hr class="flex-grow-1 border-ocean-200">
+        <span class="px-3 small text-ocean-500 font-weight-bold text-uppercase">or register with email</span>
+        <hr class="flex-grow-1 border-ocean-200">
+      </div>
+
+      <!-- Registration Form -->
+      <form method="POST" action="{% url 'users:signup' %}">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger rounded-xl small">
+            {{ form.non_field_errors }}
+          </div>
+        {% endif %}
+
+        <!-- Username -->
+        <div class="form-group">
+          <label class="small font-weight-bold text-ocean-700" for="{{ form.username.id_for_label }}">Username</label>
+          <input type="text" name="{{ form.username.html_name }}" id="{{ form.username.id_for_label }}"
+                 value="{{ form.username.value|default:'' }}" class="form-control rounded-xl"
+                 placeholder="Choose a username" required>
+          {% if form.username.errors %}
+            <small class="text-danger">{{ form.username.errors.0 }}</small>
+          {% endif %}
+        </div>
+
+        <!-- Email -->
+        <div class="form-group">
+          <label class="small font-weight-bold text-ocean-700" for="{{ form.email.id_for_label }}">Email Address</label>
+          <input type="email" name="{{ form.email.html_name }}" id="{{ form.email.id_for_label }}"
+                 value="{{ form.email.value|default:'' }}" class="form-control rounded-xl"
+                 placeholder="charlotte@example.com" required>
+          {% if form.email.errors %}
+            <small class="text-danger">{{ form.email.errors.0 }}</small>
+          {% endif %}
+        </div>
+
+        <!-- Password -->
+        <div class="form-group">
+          <label class="small font-weight-bold text-ocean-700" for="{{ form.password1.id_for_label }}">Password</label>
+          <input type="password" name="{{ form.password1.html_name }}" id="{{ form.password1.id_for_label }}"
+                 class="form-control rounded-xl" placeholder="Create a strong password" required>
+          {% if form.password1.errors %}
+            <small class="text-danger">{{ form.password1.errors.0 }}</small>
+          {% endif %}
+        </div>
+
+        <!-- Confirm Password -->
+        <div class="form-group">
+          <label class="small font-weight-bold text-ocean-700" for="{{ form.password2.id_for_label }}">Confirm Password</label>
+          <input type="password" name="{{ form.password2.html_name }}" id="{{ form.password2.id_for_label }}"
+                 class="form-control rounded-xl" placeholder="Repeat your password" required>
+          {% if form.password2.errors %}
+            <small class="text-danger">{{ form.password2.errors.0 }}</small>
+          {% endif %}
+        </div>
+
+        <!-- Terms & Conditions -->
+        <div class="custom-control custom-checkbox mb-4 small">
+          <input type="checkbox" class="custom-control-input" id="agreeTerms" required>
+          <label class="custom-control-label text-ocean-700" for="agreeTerms">
+            I agree to Bussola's <a href="{% url 'tracker:terms' %}" class="text-ocean-600 font-weight-bold">Terms &amp; Conditions</a> and <a href="{% url 'tracker:policies' %}" class="text-ocean-600 font-weight-bold">Company Policies</a>.
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-ocean btn-lg btn-block rounded-pill py-3 font-weight-bold shadow">
+          Create Free Account
+        </button>
+      </form>
+
+      <div class="text-center mt-4 small text-ocean-600">
+        Already have a Bussola account? <a href="{% url 'users:login' %}" class="font-weight-bold text-ocean-800">Log in here</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
