@@ -54,7 +54,7 @@ GOOGLE_CLIENT_SECRET=os.getenv("GOOGLE_CLIENT_SECRET")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "web"]
 
 
 # Application definition
@@ -90,6 +90,7 @@ MIDDLEWARE = [
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
+    "debug_toolbar.middleware.DebugToolbarMiddleware",
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -206,11 +207,18 @@ SOCIALACCOUNT_PROVIDERS = {
         }
     }
 }
+SOCIALACCOUNT_AUTO_SIGNUP = True
+SOCIALACCOUNT_ADAPTER = "users.adapters.CustomSocialAccountAdapter"
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
 
+LOGIN_URL = "users:signup"                    # Redirects unauthenticated users here instead of /accounts/login/
+LOGIN_REDIRECT_URL = "tracker:index"          # Redirects to /tracker/ after login
+ACCOUNT_LOGOUT_REDIRECT_URL = "users:login"
 #LOGOUT_REDIRECT_URL = '/'
-LOGIN_REDIRECT_URL = 'tracker:index'          # Redirects to /tracker/ after login
-ACCOUNT_LOGOUT_REDIRECT_URL = 'users:login'   # Redirects to /users/login/ after logout
+
+
 
 STRIPE_PUBLISHABLE_KEY = os.getenv('STRIPE_PUBLISHABLE_KEY')
 STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY')
@@ -218,8 +226,10 @@ STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET')
 
 # Tells allauth to use your CustomUser fields properly
 ACCOUNT_USER_MODEL_USERNAME_FIELD = 'username'  # Change to None if your CustomUser has no username field
-ACCOUNT_EMAIL_REQUIRED = True
-ACCOUNT_USERNAME_REQUIRED = False               # Set to False so Google users aren't blocked by missing usernames
-ACCOUNT_AUTHENTICATION_METHOD = 'email'         # Or 'username_email'
+# ACCOUNT_EMAIL_REQUIRED = True
+# ACCOUNT_USERNAME_REQUIRED = False               # Set to False so Google users aren't blocked by missing usernames
+# ACCOUNT_AUTHENTICATION_METHOD = 'email'         # Or 'username_email'
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 SOCIALACCOUNT_AUTO_SIGNUP = True                # Skips the extra signup form after Google approves
 SOCIALACCOUNT_LOGIN_ON_GET = True               # Skips the intermediate "Sign In Via Google" confirmation page

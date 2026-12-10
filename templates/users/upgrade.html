@@ -15,16 +15,11 @@
   </div>
 </section>
 
+
 <div class="container py-5" style="max-width: 980px;">
   <!-- Billing Toggle -->
   <div class="text-center mb-5">
     <div class="btn-group btn-group-toggle bg-white p-1 rounded-pill border border-ocean-200 shadow-sm" data-toggle="buttons">
-      <label class="btn btn-sm btn-ocean rounded-pill px-4 active" id="monthlyLabel">
-        <input type="radio" name="billingCycle" id="monthlyRadio" checked> Monthly Billing
-      </label>
-      <label class="btn btn-sm btn-light rounded-pill px-4" id="annualLabel">
-        <input type="radio" name="billingCycle" id="annualRadio"> Annual Billing <span class="badge bg-coral-500 text-white ml-1">Save 25%</span>
-      </label>
     </div>
   </div>
 
@@ -83,12 +78,17 @@
             <li><i class="fas fa-check-circle text-coral-500 mr-2"></i> Priority crew concierge support</li>
           </ul>
 
-          <form method="POST" action="{% url 'users:stripe_checkout' %}" class="mt-auto">
+          {% comment %} <form method="POST" action="{% url 'users:stripe_checkout' %}" class="mt-auto"> {% endcomment %}
+            <form method="POST" action="{% url 'users:create-checkout-session' %}" class="mt-auto">
             {% csrf_token %}
             <input type="hidden" name="plan" id="selectedPlanInput" value="pro_monthly">
             <button type="submit" class="btn btn-coral btn-lg btn-block rounded-pill py-3 font-weight-bold shadow">
               <i class="fas fa-lock mr-2"></i> Subscribe with Stripe
             </button>
+            {% comment %} <form action="{% url 'users:create-checkout-session' %}" method="POST">
+            {% csrf_token %}
+            <button type="submit">Pay $20.00</button>
+            </form> {% endcomment %}
           </form>
 
           <div class="text-center mt-3 small text-ocean-500">

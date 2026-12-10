@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+
+{% block title %}Payment Success – Bussola{% endblock %}
+
+{% block content %}
+<h1>Payment Successful!</h1>
+<p>Thank you for your purchase.</p>
+<p>Stripe Email: {{ stripe_email }}</p>
+<p>Django User Email: {{ django_email }}</p>
+<a href="/">Return home</a>
+
+{% comment %} <script>
+  alert(
+    "Stripe returned email: {{ stripe_email|escapejs }}\n" +
+    "Logged-in Django email: {{ django_email|escapejs }}"
+  );
+</script> {% endcomment %}
+
+
+{% endblock %}

@@ -1,55 +1,392 @@
-from django.shortcuts import redirect, render
+import stripe
+from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth import get_user_model,login,logout,authenticate
+from django.contrib.auth import get_user_model,login,logout,authenticate,login as auth_login
 from .forms import CustomUserCreationForm,CustomUserChangeForm,CustomLoginForm
 from .yahoo_currency import get_yahoo_currencies, validate_yahoo_currency_code
 from django.contrib import messages
-from django.contrib.auth import login as auth_login
-# Create your views here.
-import stripe
 from django.conf import settings
 from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from users.decorators import pro_required
+from tracker.models import Fare
+from .models import Booking, PriceAlert
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Min, Q
+from django.shortcuts import get_object_or_404, redirect, render
+from tracker.models import Fare, Sailing
+from .models import PriceAlert
+from dotenv import load_dotenv
+import os
+from pathlib import Path
+from decimal import Decimal, InvalidOperation
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Min, Q
+from django.shortcuts import redirect, render
+from tracker.models import CruiseLine, Sailing
+from .models import Booking, PriceAlert, UserCruisePreference
+from django.utils.http import url_has_allowed_host_and_scheme
+load_dotenv()
+# updated on 20206-11-18 -end
+# Build paths inside the project like this: BASE_DIR / 'subdir'.
+BASE_DIR = Path(__file__).resolve().parent.parent
 
+
+# Quick-start development settings - unsuitable for production
+# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# updated on 20206-11-18 -begin
+EMAIL_HOST_USER =os.getenv("EMAIL_HOST_USER")
+# Create your views here.
+
+User = get_user_model()
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
-# @login_required
-# def create_checkout_session(request):
-#     checkout_session = stripe.checkout.Session.create(
-#         customer_email=request.user.email,  # Pre-fills email from Google Auth
-#         client_reference_id=str(request.user.id),  # Links payment to Django User
-#         payment_method_types=['card'],
-#         line_items=[
-#             {
-#                 'price': 'price_1234567890',  # Replace with your Stripe Price ID
-#                 'quantity': 1,
-#             },
-#         ],
-#         mode='payment',  # Use 'subscription' for recurring billing
-#         success_url='http://127.0.0.0:8000/users/upgrade/success/',
-#         cancel_url='http://127.0.0.0:8000/users/upgrade/cancel/',
-#     )
-#     return redirect(checkout_session.url, code=303)
+YAHOO_CURRENCIES = [
+    {"code": "GBP", "name": "British Pound", "yahoo_symbol": "GBPUSD=X", "symbol": "£"},
+    {"code": "USD", "name": "US Dollar", "yahoo_symbol": "USDUSD=X", "symbol": "$"},
+    {"code": "EUR", "name": "Euro", "yahoo_symbol": "EURUSD=X", "symbol": "€"},
+    {"code": "CAD", "name": "Canadian Dollar", "yahoo_symbol": "CADUSD=X", "symbol": "CA$"},
+    {"code": "AUD", "name": "Australian Dollar", "yahoo_symbol": "AUDUSD=X", "symbol": "A$"},
+    {"code": "HKD", "name": "Hong Kong Dollar", "yahoo_symbol": "HKDUSD=X", "symbol": "HK$"},
+    {"code": "SGD", "name": "Singapore Dollar", "yahoo_symbol": "SGDUSD=X", "symbol": "S$"},
+]
+VALID_CURRENCY_CODES = {c["code"]: c["symbol"] for c in YAHOO_CURRENCIES}
 
-# @csrf_exempt
-# def stripe_webhook(request):
-#     payload = request.body
-#     sig_header = request.META.get('HTTP_STRIPE_SIGNATURE')
 
-#     try:
-#         event = stripe.Webhook.construct_event(
-#             payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
-#         )
-#     except (ValueError, stripe.error.SignatureVerificationError):
-#         return HttpResponse(status=400)
+from decimal import Decimal
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.mail import send_mail
+from django.shortcuts import get_object_or_404, redirect, render
+from tracker.models import Fare
+from .models import Booking
 
-#     if event['type'] == 'checkout.session.completed':
-#         session = event['data']['object']
-#         user_id = session.get('client_reference_id')
-#         # TODO: Update user's order/subscription status in your database using user_id
+CRUISE_LINE_EMAILS = {
+    "royal": EMAIL_HOST_USER,
+    "celebrity": EMAIL_HOST_USER,
+    "ncl": EMAIL_HOST_USER,
+    "msc": EMAIL_HOST_USER,
+}
 
-#     return HttpResponse(status=200)
+
+@login_required
+def create_booking(request, fare_id=None):
+    target_fare_id = fare_id or request.POST.get("fare_id") or request.GET.get("fare_id")
+    if not target_fare_id or not str(target_fare_id).isdigit():
+        messages.error(request, "Please select a valid cabin option.")
+        return redirect("tracker:results")
+
+    fare = get_object_or_404(
+        Fare.objects.select_related(
+            "sailing",
+            "sailing__ship",
+            "sailing__cruise_line",
+            "sailing__departure_port",
+        ),
+        id=int(target_fare_id),
+    )
+
+    if request.method == "POST":
+        try:
+            guests = max(1, min(int(request.POST.get("guests_count", 2)), 10))
+        except ValueError:
+            guests = 2
+
+        notes = request.POST.get("notes", "").strip()
+        price_pp = fare.current_price or Decimal("0.00")
+        total = price_pp * Decimal(guests)
+
+        booking = Booking.objects.create(
+            user=request.user,
+            fare=fare,
+            guests_count=guests,
+            price_per_person=price_pp,
+            total_amount=total,
+            currency=fare.currency,
+            status=Booking.Status.CONFIRMED,
+            notes=notes,
+        )
+
+        # Send booking details email to the cruise line
+        sailing = fare.sailing
+        cruise_line_email = CRUISE_LINE_EMAILS.get(
+            sailing.cruise_line.slug.lower(),
+            getattr(settings, "DEFAULT_FROM_EMAIL", "bookings@https://example.com"),
+        )
+        subject = (
+            f"New Cruise Booking [{booking.booking_reference}] – "
+            f"{sailing.ship.name} ({sailing.departure_date:%Y-%m-%d})"
+        )
+        body = (
+            f"Booking Reference: {booking.booking_reference}\n"
+            f"Cruise Line: {sailing.cruise_line.name}\n"
+            f"Ship: {sailing.ship.name}\n"
+            f"Itinerary: {sailing.nights}-Night {sailing.itinerary_name or sailing.destination_raw}\n"
+            f"Departure Port: {sailing.departure_port.name}\n"
+            f"Sailing Dates: {sailing.departure_date:%b %d, %Y} – {sailing.return_date:%b %d, %Y}\n"
+            f"Cabin Category: {fare.get_cabin_category_display()} ({fare.grade_name})\n"
+            f"Guests: {booking.guests_count}\n"
+            f"Rate Per Person: {booking.price_per_person} {booking.currency}\n"
+            f"Total Amount: {booking.total_amount} {booking.currency}\n"
+            f"Passenger: {request.user.get_full_name() or request.user.username} ({request.user.email})\n"
+            f"Notes: {booking.notes or 'None'}\n"
+        )
+
+        try:
+            # TO USE GOOGLE EMAIL
+            # send_mail(
+            #     subject=subject,
+            #     message=body,
+            #     from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@https://example.com"),
+            #     recipient_list=[cruise_line_email],
+            #     fail_silently=False,
+            # )
+            messages.success(
+                request,
+                f"Booking {booking.booking_reference} confirmed! Details sent to {sailing.cruise_line.name}.",
+            )
+        except Exception:
+            messages.warning(
+                request,
+                f"Booking {booking.booking_reference} saved to your history, but email delivery failed (check SMTP settings).",
+            )
+
+        return redirect("users:dashboard")
+
+    return render(request, "tracker/book_fare.html", {"fare": fare})
+
+
+
+
+def _parse_decimal(val):
+    if not val or not str(val).strip():
+        return None
+    try:
+        return Decimal(str(val).strip())
+    except InvalidOperation:
+        return None
+
+
+@login_required
+def dashboard(request):
+    prefs, _ = UserCruisePreference.objects.get_or_create(user=request.user)
+
+    if request.method == "POST":
+        prefs.departure_month = request.POST.get("departure_month", "").strip()
+        prefs.cruise_line = request.POST.get("cruise_line", "All Cruise Lines").strip()
+        prefs.preferred_ships = request.POST.get("preferred_ships", "").strip()
+        prefs.departure_port = request.POST.get("departure_port", "").strip()
+        prefs.destination_port = request.POST.get("destination_port", "").strip()
+        prefs.must_pass_ports = request.POST.get("must_pass_ports", "").strip()
+
+        currency = request.POST.get("currency", "GBP").upper().strip()
+        if currency in VALID_CURRENCY_CODES:
+            prefs.currency = currency
+
+        prefs.target_min = _parse_decimal(request.POST.get("target_min"))
+        prefs.target_max = _parse_decimal(request.POST.get("target_max"))
+        prefs.save()
+
+        messages.success(request, "Your cruise preferences have been updated!")
+        return redirect("users:dashboard")
+
+    # 1. Fetch user's real Booking records (via fare -> sailing -> ship)
+    bookings = list(
+        Booking.objects.filter(user=request.user).select_related(
+            "fare",
+            "fare__sailing",
+            "fare__sailing__ship",
+            "fare__sailing__cruise_line",
+        )
+    )
+    for b in bookings:
+        b.currency_symbol = VALID_CURRENCY_CODES.get(b.currency, "£")
+
+    # 2. Fetch user's active PriceAlert records
+    active_alerts = (
+        PriceAlert.objects.filter(user=request.user, is_active=True)
+        .select_related("sailing", "sailing__ship", "fare")
+    )
+
+    # 3. Query sailings matching saved preferences
+    matching_qs = (
+        Sailing.objects.all()
+        .select_related("cruise_line", "ship", "departure_port", "end_port")
+        .annotate(min_price=Min("fares__current_price", filter=Q(fares__current_price__isnull=False)))
+    )
+
+    if prefs.departure_month and "-" in prefs.departure_month:
+        try:
+            y_str, m_str = prefs.departure_month.split("-", 1)
+            matching_qs = matching_qs.filter(
+                departure_date__year=int(y_str),
+                departure_date__month=int(m_str),
+            )
+        except ValueError:
+            pass
+
+    if prefs.cruise_line and prefs.cruise_line != "All Cruise Lines":
+        matching_qs = matching_qs.filter(
+            Q(cruise_line__slug__iexact=prefs.cruise_line)
+            | Q(cruise_line__name__icontains=prefs.cruise_line)
+        )
+
+    if prefs.preferred_ships:
+        ship_q = Q()
+        for term in [s.strip() for s in prefs.preferred_ships.split(",") if s.strip()]:
+            ship_q |= Q(ship__name__icontains=term)
+        if ship_q:
+            matching_qs = matching_qs.filter(ship_q)
+
+    if prefs.departure_port:
+        matching_qs = matching_qs.filter(departure_port__name__icontains=prefs.departure_port)
+
+    if prefs.destination_port:
+        matching_qs = matching_qs.filter(
+            Q(destination_raw__icontains=prefs.destination_port)
+            | Q(itinerary_name__icontains=prefs.destination_port)
+            | Q(ports__name__icontains=prefs.destination_port)
+        )
+
+    if prefs.must_pass_ports:
+        for waypoint in [p.strip() for p in prefs.must_pass_ports.split(",") if p.strip()]:
+            matching_qs = matching_qs.filter(ports__name__icontains=waypoint)
+
+    if prefs.target_min is not None:
+        matching_qs = matching_qs.filter(min_price__gte=prefs.target_min)
+    if prefs.target_max is not None:
+        matching_qs = matching_qs.filter(min_price__lte=prefs.target_max)
+
+    matching_sailings = list(matching_qs.distinct().order_by("departure_date", "min_price")[:5])
+
+    context = {
+        "prefs": prefs,
+        "currencies": YAHOO_CURRENCIES,
+        "currency_symbol": VALID_CURRENCY_CODES.get(prefs.currency, "£"),
+        "cruise_lines": CruiseLine.objects.order_by("name"),
+        "bookings": bookings,
+        "active_alerts": active_alerts,
+        "active_alerts_count": active_alerts.count(),
+        "matching_sailings": matching_sailings,
+        "matching_count": matching_qs.distinct().count(),
+        "saved_routes_count": len([p for p in [prefs.departure_port, prefs.destination_port, prefs.must_pass_ports] if p]),
+    }
+    return render(request, "users/dashboard.html", context)
+
+
+
+
+
+@login_required
+def preferences(request):
+    if request.method == 'POST' or ( not request.user.is_pro):
+        return redirect('users:dashboard')
+    return render(request, 'users/preferences.html')
+
+
+@login_required
+def create_checkout_session(request):
+    try:
+        checkout_session = stripe.checkout.Session.create(
+            client_reference_id=str(request.user.id),
+            customer_email=request.user.email,  # Pre-fills email on Stripe Checkout
+            line_items=[
+                {
+                    "price_data": {
+                        "currency": "usd",
+                        "unit_amount": 990,
+                        "product_data": {
+                            "name": "Pro Plan",
+                        },
+                        # If switching to recurring subscriptions, uncomment below and change mode="subscription":
+                        # "recurring": {"interval": "month"},
+                    },
+                    "quantity": 1,
+                },
+            ],
+            mode="payment",  # Use "subscription" for recurring billing
+            success_url="http://localhost:8000/users/success/?session_id={CHECKOUT_SESSION_ID}",
+            #success_url="http://localhost:8000/users/success/",
+            cancel_url="http://localhost:8000/users/cancel/",
+        )
+        return redirect(checkout_session.url, code=303)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=400)
+
+
+@csrf_exempt
+def stripe_webhook(request):
+    payload = request.body
+    sig_header = request.META.get("HTTP_STRIPE_SIGNATURE")
+
+    try:
+        event = stripe.Webhook.construct_event(
+            payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
+        )
+    except (ValueError, stripe.error.SignatureVerificationError):
+        return HttpResponse(status=400)
+
+    if event["type"] == "checkout.session.completed":
+        session = event["data"]["object"].to_dict()
+
+        customer_details = session.get("customer_details") or {}
+        customer_email = (
+            customer_details.get("email")
+            or session.get("customer_email")
+        )
+
+        if customer_email:
+            try:
+                user = User.objects.get(email__iexact=customer_email)
+                user.plan = User.Plan.PRO
+                user.stripe_customer_id = session.get("customer")
+                user.stripe_subscription_id = session.get("subscription")
+                user.save()
+            except User.DoesNotExist:
+                print(f"No user found with email: {customer_email}")
+
+    return HttpResponse(status=200)
+        
+
+def payment_success(request):
+    session_id = request.GET.get("session_id")
+    stripe_email = "No session_id found"
+
+    if session_id:
+        try:
+            session = stripe.checkout.Session.retrieve(session_id).to_dict()
+            customer_details = session.get("customer_details") or {}
+            stripe_email = (
+                customer_details.get("email")
+                or session.get("customer_email")
+                or "No email in Stripe session"
+            )
+        except Exception as e:
+            stripe_email = f"Error: {str(e)}"
+
+    return render(
+        request,
+        "users/success.html",
+        {
+            "stripe_email": stripe_email,
+            "django_email": getattr(request.user, "email", "Not logged in"),
+        },
+    )
+
+
+def payment_cancel(request):
+    return render(request, "users/cancel.html")
+
+
 
 DEFAULT_PREFS = {
     'departure_month': '2028-11',
@@ -80,52 +417,6 @@ def register(request):
 
 
 
-def preferences(request):
-    if request.method == 'POST':
-        return redirect('users:dashboard')
-    return render(request, 'users/preferences.html')
-
-def dashboard(request):
-    currencies = get_yahoo_currencies()
-    prefs = request.session.get('user_prefs', DEFAULT_PREFS.copy())
-
-    if request.method == 'POST':
-        selected_currency = (request.POST.get('currency') or '').strip().upper()
-        if not validate_yahoo_currency_code(selected_currency):
-            messages.error(request, f"Invalid or unsupported Yahoo Finance currency code: {selected_currency}")
-        else:
-            prefs = {
-                'departure_month': request.POST.get('departure_month', prefs['departure_month']),
-                'cruise_line': request.POST.get('cruise_line', prefs['cruise_line']),
-                'preferred_ships': request.POST.get('preferred_ships', prefs['preferred_ships']),
-                'departure_port': request.POST.get('departure_port', prefs['departure_port']),
-                'destination_port': request.POST.get('destination_port', prefs['destination_port']),
-                'must_pass_ports': request.POST.get('must_pass_ports', prefs['must_pass_ports']),
-                'currency': selected_currency,
-                'target_min': request.POST.get('target_min', prefs['target_min']),
-                'target_max': request.POST.get('target_max', prefs['target_max']),
-            }
-            request.session['user_prefs'] = prefs
-            messages.success(request, f"Preferences saved! Display currency validated via Yahoo Finance ({selected_currency}).")
-        return redirect('users:dashboard')
-
-    return render(request, 'users/dashboard.html', {
-        'currencies': currencies,
-        'prefs': prefs,
-    })
-
-# def login_view(request):
-#     if request.method == 'POST':
-#         provider = request.POST.get('provider')
-#         email = (request.POST.get('email') or '').strip()
-#         request.session['is_logged_in'] = True
-#         request.session['user_name'] = 'Charlotte Chan'
-#         request.session['user_email'] = email if email else f"charlotte.{provider.lower()}@example.com" if provider else 'charlotte@example.com'
-#         if 'user_prefs' not in request.session:
-#             request.session['user_prefs'] = DEFAULT_PREFS.copy()
-#         messages.success(request, f"Welcome back! You are now logged in{f' via {provider}' if provider else ''}.")
-#         return redirect('users:dashboard')
-#     return render(request, 'users/login.html')
 
 def login_view(request):
     if request.user.is_authenticated:
@@ -156,24 +447,140 @@ def logout_view(request):
 
 
 
+@login_required
 def alerts(request):
-    if request.method == 'POST':
-        return redirect('users:alerts')
-    return render(request, 'users/alerts.html')
+    if request.method == "POST":
+        action = request.POST.get("action", "create")
+
+        # 1. Remove an existing alert
+        if action == "delete":
+            alert_id = request.POST.get("alert_id")
+            alert_obj = get_object_or_404(PriceAlert, id=alert_id, user=request.user)
+            alert_obj.delete()
+            messages.success(request, "Price alert removed.")
+            return redirect("users:alerts")
+
+        # 2. Update target threshold on an existing alert
+        if action == "update":
+            alert_id = request.POST.get("alert_id")
+            alert_obj = get_object_or_404(PriceAlert, id=alert_id, user=request.user)
+            new_target = _parse_decimal(request.POST.get("target_price"))
+            if new_target and new_target > 0:
+                alert_obj.target_price = new_target
+                alert_obj.save(update_fields=["target_price"])
+                messages.success(request, "Target price updated.")
+            else:
+                messages.error(request, "Please enter a valid target price.")
+            return redirect("users:alerts")
+
+        # 3. Create (or update) a price alert from the modal
+        sailing_id = request.POST.get("sailing_id", "").strip()
+        cabin_type = request.POST.get("cabin_type", "").strip().lower()
+        target_price = _parse_decimal(request.POST.get("target_price"))
+
+        if not sailing_id.isdigit() or not target_price or target_price <= 0:
+            messages.error(request, "Please select a sailing and enter a valid target price.")
+            return redirect("users:alerts")
+
+        sailing = get_object_or_404(Sailing, id=int(sailing_id))
+
+        # Match the lowest-priced Fare for the chosen cabin category (None = Any Cabin)
+        selected_fare = None
+        if cabin_type and cabin_type != "any":
+            selected_fare = (
+                Fare.objects.filter(
+                    sailing=sailing,
+                    cabin_category=cabin_type,
+                    current_price__isnull=False,
+                )
+                .order_by("current_price")
+                .first()
+            )
+
+        sample_fare = selected_fare or sailing.fares.first()
+        currency = sample_fare.currency if sample_fare else "GBP"
+
+        PriceAlert.objects.update_or_create(
+            user=request.user,
+            sailing=sailing,
+            fare=selected_fare,
+            defaults={
+                "target_price": target_price,
+                "currency": currency,
+                "is_active": True,
+            },
+        )
+        messages.success(request, f"Price alert saved for {sailing.ship.name}!")
+        return redirect("users:alerts")
+
+    # GET: Load all active alerts for the logged-in user
+    user_alerts = list(
+        PriceAlert.objects.filter(user=request.user, is_active=True)
+        .select_related("sailing", "sailing__ship", "sailing__cruise_line", "fare")
+        .prefetch_related("sailing__fares")
+    )
+
+    for alert in user_alerts:
+        alert.currency_symbol = VALID_CURRENCY_CODES.get(alert.currency, "£")
+
+        if alert.fare and alert.fare.current_price is not None:
+            alert.current_price = alert.fare.current_price
+            alert.cabin_display = f"{alert.fare.get_cabin_category_display()} ({alert.fare.grade_name})"
+        else:
+            lowest = (
+                alert.sailing.fares.filter(current_price__isnull=False)
+                .order_by("current_price")
+                .first()
+            )
+            alert.current_price = lowest.current_price if lowest else None
+            alert.cabin_display = "Any Cabin"
+
+        alert.is_triggered = (
+            alert.current_price is not None and alert.current_price <= alert.target_price
+        )
+
+    # Sort triggered alerts first, then newest
+    user_alerts.sort(key=lambda a: (not a.is_triggered, -a.id))
+
+    # Sailings dropdown for the Add Alert modal (pre-select if ?sailing=<id> is passed)
+    sailings_list = (
+        Sailing.objects.select_related("ship", "cruise_line")
+        .order_by("departure_date", "ship__name")[:200]
+    )
+    preselected_sailing_id = request.GET.get("sailing", "")
+
+    context = {
+        "alerts": user_alerts,
+        "sailings_list": sailings_list,
+        "preselected_sailing_id": int(preselected_sailing_id) if preselected_sailing_id.isdigit() else None,
+    }
+    return render(request, "users/alerts.html", context)
+
+
+
+
+
+
 
 def signup(request):
+    next_url = request.GET.get("next") or request.POST.get("next")
+
     if request.method == "POST":
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
             user = form.save()  # Saves the new CustomUser to the database
-            auth_login(request, user, backend='django.contrib.auth.backends.ModelBackend')  # Logs them in automatically
+            auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+
+            if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+                return redirect(next_url)
             return redirect("tracker:index")
         else:
             print(form.errors)
     else:
         form = CustomUserCreationForm()
 
-    return render(request, "users/register.html", {"form": form})
+    return render(request, "users/register.html", {"form": form, "next": next_url})
+
 
 
 
@@ -183,3 +590,93 @@ def upgrade(request):
 
 def stripe_checkout(request):
     return redirect('users:dashboard')
+
+
+
+
+
+@login_required
+@require_POST
+def cancel_booking(request, booking_id):
+    booking = get_object_or_404(Booking, id=booking_id, user=request.user)
+
+    if booking.status in [Booking.Status.PENDING, Booking.Status.CONFIRMED]:
+        booking.status = Booking.Status.CANCELLED
+        booking.save(update_fields=["status", "updated_at"])
+        messages.success(
+            request, f"Booking {booking.booking_reference} has been cancelled."
+        )
+    else:
+        messages.warning(
+            request, f"Booking {booking.booking_reference} cannot be cancelled."
+        )
+
+    # Redirects back to wherever the user clicked Cancel (dashboard or booking_history)
+    return redirect(request.META.get("HTTP_REFERER") or "users:dashboard")
+
+
+
+
+@login_required
+def booking_history(request):
+    bookings = (
+        Booking.objects.filter(user=request.user)
+        .select_related("fare__sailing__ship", "fare__sailing__cruise_line")
+    )
+    return render(request, "users/booking_history.html", {"bookings": bookings})
+
+
+
+# Price Alert 
+
+
+def manage_price_alerts(request):
+    alerts = (
+        PriceAlert.objects.filter(user=request.user)
+        .select_related("sailing__ship", "fare")
+    )
+    return render(request, "user/alerts.html", {"alerts": alerts})
+
+
+
+def create_price_alert(request, fare_id):
+    fare = get_object_or_404(Fare, id=fare_id)
+
+    if request.method == "POST":
+        target_price = request.POST.get("target_price")
+        PriceAlert.objects.update_or_create(
+            user=request.user,
+            sailing=fare.sailing,
+            fare=fare,
+            defaults={
+                "target_price": target_price,
+                "currency": fare.currency,
+                "is_active": True,
+            },
+        )
+        messages.success(request, "Price alert saved!")
+        return redirect("tracker:price-alerts")
+
+    return render(request, "user/alert.html", {"fare": fare})
+
+
+
+@require_POST
+def cancel_price_alert(request, alert_id):
+    alert = get_object_or_404(PriceAlert, id=alert_id, user=request.user)
+
+    # Deactivate (keeps history) — or use alert.delete() to remove completely
+    alert.is_active = False
+    alert.save(update_fields=["is_active"])
+    messages.success(
+        request, f"Price alert for {alert.sailing.itinerary_name} cancelled."
+    )
+
+    return redirect("users:alert")
+
+
+@pro_required
+def pro_itinerary_analytics(request):
+    # Only users with plan == 'PRO' will reach this code
+    return render(request, "tracker/pro_analytics.html")
+

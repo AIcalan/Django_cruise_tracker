@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static humanize %}
 
 {% block title %}Top 50 Biggest Cruise Price Drops – Bussola{% endblock %}
 
@@ -8,11 +8,11 @@
 <section class="ocean-banner py-5 text-center">
   <div class="container py-2">
     <span class="badge badge-pill bg-white text-ocean-900 px-3 py-2 mb-3 font-weight-bold">
-      <span class="pulse-dot bg-coral-500 mr-1"></span> Ranked vs. Record-Highest Fare
+      <span class="pulse-dot bg-coral-500 mr-1"></span> Ranked vs. Historical Median Fare
     </span>
     <h1 class="display-4 font-weight-bold mb-2">Top 50 Cruise Price Drops</h1>
     <p class="lead text-ocean-100 mx-auto mb-0" style="max-width: 680px;">
-      The 50 sailings with the steepest percentage discounts compared to their all-time recorded high prices.
+      The 50 sailings with the steepest percentage discounts compared to their historical median prices.
     </p>
   </div>
 </section>
@@ -21,24 +21,23 @@
   <!-- Filter Controls -->
   <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
     <div class="text-ocean-700 font-weight-bold mb-2 mb-md-0">
-      Showing Top 50 Price Drop Rankings
+      Showing Top {{ drops|length }} Price Drop Ranking{{ drops|length|pluralize }}
     </div>
-    <div class="form-inline">
-      <select class="custom-select custom-select-sm border-ocean-200 mr-2 mb-2 mb-sm-0">
-        <option>All Destinations</option>
-        <option>Caribbean</option>
-        <option>Mediterranean</option>
-        <option>South America &amp; Antarctica</option>
-        <option>Alaska</option>
+    <form method="GET" class="form-inline">
+      <select name="destination" onchange="this.form.submit()" class="custom-select custom-select-sm border-ocean-200 mr-2 mb-2 mb-sm-0">
+        <option value="">All Destinations</option>
+        {% for slug, label in destinations %}
+          <option value="{{ slug }}" {% if selected_destination == slug %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
       </select>
-      <select class="custom-select custom-select-sm border-ocean-200">
-        <option>All Cabin Types</option>
-        <option>Interior</option>
-        <option>Ocean View</option>
-        <option>Balcony</option>
-        <option>Suite</option>
+      <select name="cabin" onchange="this.form.submit()" class="custom-select custom-select-sm border-ocean-200">
+        <option value="">All Cabin Types</option>
+        <option value="inside" {% if selected_cabin == 'inside' %}selected{% endif %}>Interior</option>
+        <option value="outside" {% if selected_cabin == 'outside' %}selected{% endif %}>Ocean View</option>
+        <option value="balcony" {% if selected_cabin == 'balcony' %}selected{% endif %}>Balcony</option>
+        <option value="suite" {% if selected_cabin == 'suite' %}selected{% endif %}>Suite</option>
       </select>
-    </div>
+    </form>
   </div>
 
   <!-- Top 50 Table -->
@@ -49,89 +48,51 @@
           <tr>
             <th class="py-3 pl-4">Rank</th>
             <th class="py-3">Ship &amp; Itinerary</th>
+            <th class="py-3">Cabin</th>
             <th class="py-3">Departure</th>
             <th class="py-3">Current Price</th>
-            <th class="py-3">Record High</th>
+            <th class="py-3">Historical Median</th>
             <th class="py-3">Drop %</th>
             <th class="py-3 pr-4 text-right">Action</th>
           </tr>
         </thead>
         <tbody class="bg-white">
+          {% for fare in drops %}
           <tr>
-            <td class="pl-4 font-weight-bold text-ocean-500 align-middle">#1</td>
+            <td class="pl-4 font-weight-bold text-ocean-500 align-middle">#{{ forloop.counter }}</td>
             <td class="align-middle">
-              <div class="font-weight-bold text-ocean-900">Symphony of the Seas</div>
-              <small class="text-ocean-500">Royal Caribbean &middot; 7-Night Eastern Caribbean</small>
+              <div class="font-weight-bold text-ocean-900">{{ fare.sailing.ship.name }}</div>
+              <small class="text-ocean-500">
+                {{ fare.sailing.cruise_line.name }} &middot; {{ fare.sailing.nights }}-Night {{ fare.sailing.itinerary_name|default:fare.sailing.destination_raw }}
+              </small>
             </td>
-            <td class="align-middle small">Mar 15, 2027</td>
-            <td class="align-middle font-weight-bold text-ocean-700">$1,049</td>
-            <td class="align-middle text-muted"><del>$1,459</del></td>
-            <td class="align-middle"><span class="drop-badge">-28.1%</span></td>
+            <td class="align-middle small text-ocean-700">
+              {{ fare.get_cabin_category_display }} ({{ fare.grade_name }})
+            </td>
+            <td class="align-middle small">{{ fare.sailing.departure_date|date:"M j, Y" }}</td>
+            <td class="align-middle font-weight-bold text-ocean-700">
+              {% if fare.currency == 'GBP' %}£{% elif fare.currency == 'EUR' %}€{% else %}${% endif %}{{ fare.current_price|floatformat:0|intcomma }}
+            </td>
+            <td class="align-middle text-muted">
+              <del>{% if fare.currency == 'GBP' %}£{% elif fare.currency == 'EUR' %}€{% else %}${% endif %}{{ fare.historical_median|floatformat:0|intcomma }}</del>
+            </td>
+            <td class="align-middle"><span class="drop-badge">-{{ fare.discount_pct }}%</span></td>
             <td class="pr-4 align-middle text-right">
-              <a href="{% url 'tracker:detail' 1 %}" class="btn btn-sm btn-ocean rounded-pill px-3">Details</a>
+              <a href="{% url 'tracker:detail' fare.sailing.id %}" class="btn btn-sm btn-ocean rounded-pill px-3">Details</a>
             </td>
           </tr>
+          {% empty %}
           <tr>
-            <td class="pl-4 font-weight-bold text-ocean-500 align-middle">#2</td>
-            <td class="align-middle">
-              <div class="font-weight-bold text-ocean-900">Celebrity Equinox</div>
-              <small class="text-ocean-500">Celebrity Cruises &middot; 14-Night Argentina &amp; Antarctica</small>
-            </td>
-            <td class="align-middle small">Jan 18, 2028</td>
-            <td class="align-middle font-weight-bold text-ocean-700">$1,899</td>
-            <td class="align-middle text-muted"><del>$2,620</del></td>
-            <td class="align-middle"><span class="drop-badge">-27.5%</span></td>
-            <td class="pr-4 align-middle text-right">
-              <a href="{% url 'tracker:detail' 2 %}" class="btn btn-sm btn-ocean rounded-pill px-3">Details</a>
+            <td colspan="8" class="text-center py-5 text-ocean-500">
+              No price drops found matching your current filters.
             </td>
           </tr>
-          <tr>
-            <td class="pl-4 font-weight-bold text-ocean-500 align-middle">#3</td>
-            <td class="align-middle">
-              <div class="font-weight-bold text-ocean-900">Carnival Mardi Gras</div>
-              <small class="text-ocean-500">Carnival &middot; 5-Night Bahamas Getaway</small>
-            </td>
-            <td class="align-middle small">Apr 3, 2027</td>
-            <td class="align-middle font-weight-bold text-ocean-700">$389</td>
-            <td class="align-middle text-muted"><del>$529</del></td>
-            <td class="align-middle"><span class="drop-badge">-26.5%</span></td>
-            <td class="pr-4 align-middle text-right">
-              <a href="{% url 'tracker:detail' 3 %}" class="btn btn-sm btn-ocean rounded-pill px-3">Details</a>
-            </td>
-          </tr>
-          <tr>
-            <td class="pl-4 font-weight-bold text-ocean-500 align-middle">#4</td>
-            <td class="align-middle">
-              <div class="font-weight-bold text-ocean-900">Norwegian Prima</div>
-              <small class="text-ocean-500">NCL &middot; 10-Night Mediterranean Explorer</small>
-            </td>
-            <td class="align-middle small">May 12, 2027</td>
-            <td class="align-middle font-weight-bold text-ocean-700">$1,299</td>
-            <td class="align-middle text-muted"><del>$1,749</del></td>
-            <td class="align-middle"><span class="drop-badge">-25.7%</span></td>
-            <td class="pr-4 align-middle text-right">
-              <a href="{% url 'tracker:detail' 4 %}" class="btn btn-sm btn-ocean rounded-pill px-3">Details</a>
-            </td>
-          </tr>
-          <tr>
-            <td class="pl-4 font-weight-bold text-ocean-500 align-middle">#5</td>
-            <td class="align-middle">
-              <div class="font-weight-bold text-ocean-900">Majestic Princess</div>
-              <small class="text-ocean-500">Princess Cruises &middot; 16-Night Transatlantic &amp; South America</small>
-            </td>
-            <td class="align-middle small">Nov 14, 2027</td>
-            <td class="align-middle font-weight-bold text-ocean-700">$1,420</td>
-            <td class="align-middle text-muted"><del>$1,890</del></td>
-            <td class="align-middle"><span class="drop-badge">-24.9%</span></td>
-            <td class="pr-4 align-middle text-right">
-              <a href="{% url 'tracker:detail' 5 %}" class="btn btn-sm btn-ocean rounded-pill px-3">Details</a>
-            </td>
-          </tr>
+          {% endfor %}
         </tbody>
       </table>
     </div>
     <div class="card-footer bg-ocean-50 text-center small text-ocean-600 py-3">
-      Displaying ranked top 50 deals &middot; Updated every hour from cruise line feeds
+      Displaying ranked top {{ drops|length }} deals &middot; Updated every hour from cruise line feeds
     </div>
   </div>
 </div>

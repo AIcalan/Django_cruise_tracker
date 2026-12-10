@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
 {% block title %}Compare Voyages Side-by-Side – Bussola{% endblock %}
 
@@ -20,21 +21,24 @@
     </a>
   </div>
 
+  {% if voyages %}
   <div class="card border-ocean-100 rounded-2xl shadow-sm overflow-hidden">
     <div class="table-responsive">
       <table class="table table-bordered table-compare mb-0 bg-white">
         <thead>
           <tr>
-            <th class="p-4 align-top">
+            <th class="p-4 align-top" style="min-width: 200px;">
               <div class="small text-uppercase text-ocean-500 mb-1">Comparison Matrix</div>
               <div class="h5 font-weight-bold text-ocean-900 mb-0">Voyage Overview</div>
             </th>
             {% for v in voyages %}
-            <td class="p-4 align-top">
-              <span class="badge bg-ocean-100 text-ocean-700 mb-2">{{ v.line }}</span>
-              <h5 class="font-weight-bold text-ocean-900 mb-1">{{ v.ship }}</h5>
-              <p class="small text-ocean-600 mb-2">{{ v.title }}</p>
-              <span class="drop-badge">{{ v.drop_pct }} vs Peak</span>
+            <td class="p-4 align-top" style="min-width: 240px;">
+              <span class="badge bg-ocean-100 text-ocean-700 mb-2">{{ v.cruise_line.name }}</span>
+              <h5 class="font-weight-bold text-ocean-900 mb-1">{{ v.ship.name }}</h5>
+              <p class="small text-ocean-600 mb-2">{{ v.itinerary_name|default:v.destination_raw }}</p>
+              {% if v.drop_pct > 0 %}
+                <span class="drop-badge">-{{ v.drop_pct }}% vs Peak</span>
+              {% endif %}
             </td>
             {% endfor %}
           </tr>
@@ -43,61 +47,79 @@
           <tr>
             <th class="px-4 py-3">Departure Date</th>
             {% for v in voyages %}
-            <td class="px-4 py-3 font-weight-bold text-ocean-900">{{ v.dates }}</td>
+            <td class="px-4 py-3 font-weight-bold text-ocean-900">
+              {{ v.departure_date|date:"M j" }} – {{ v.return_date|date:"M j, Y" }}
+            </td>
             {% endfor %}
           </tr>
           <tr>
             <th class="px-4 py-3">Duration</th>
             {% for v in voyages %}
-            <td class="px-4 py-3">{{ v.nights }} Nights</td>
+            <td class="px-4 py-3">{{ v.nights }} Nights ({{ v.sea_days }} Sea Days)</td>
             {% endfor %}
           </tr>
           <tr>
             <th class="px-4 py-3">Departure &rarr; Arrival Port</th>
             {% for v in voyages %}
-            <td class="px-4 py-3">{{ v.route }}</td>
+            <td class="px-4 py-3">
+              {{ v.departure_port.name }} &rarr; {% if v.end_port %}{{ v.end_port.name }}{% else %}{{ v.departure_port.name }}{% endif %}
+            </td>
             {% endfor %}
           </tr>
           <tr>
             <th class="px-4 py-3">Ports of Call</th>
             {% for v in voyages %}
-            <td class="px-4 py-3 small text-ocean-700">{{ v.ports }}</td>
+            <td class="px-4 py-3 small text-ocean-700">{{ v.ports_display }}</td>
             {% endfor %}
           </tr>
           <tr class="bg-ocean-50">
             <th class="px-4 py-3">Interior Cabin (pp)</th>
             {% for v in voyages %}
-            <td class="px-4 py-3 h5 font-weight-bold text-ocean-700 mb-0">{{ v.interior }}</td>
+            <td class="px-4 py-3 h5 font-weight-bold text-ocean-700 mb-0">
+              {% if v.cabin_prices.inside %}{{ v.currency_symbol }}{{ v.cabin_prices.inside|floatformat:0|intcomma }}{% else %}&mdash;{% endif %}
+            </td>
             {% endfor %}
           </tr>
           <tr>
             <th class="px-4 py-3">Ocean View Cabin (pp)</th>
             {% for v in voyages %}
-            <td class="px-4 py-3 font-weight-bold text-ocean-800">{{ v.oceanview }}</td>
+            <td class="px-4 py-3 font-weight-bold text-ocean-800">
+              {% if v.cabin_prices.outside %}{{ v.currency_symbol }}{{ v.cabin_prices.outside|floatformat:0|intcomma }}{% else %}&mdash;{% endif %}
+            </td>
             {% endfor %}
           </tr>
           <tr class="bg-ocean-50">
             <th class="px-4 py-3">Balcony Cabin (pp)</th>
             {% for v in voyages %}
-            <td class="px-4 py-3 h5 font-weight-bold text-coral-500 mb-0">{{ v.balcony }}</td>
+            <td class="px-4 py-3 h5 font-weight-bold text-coral-500 mb-0">
+              {% if v.cabin_prices.balcony %}{{ v.currency_symbol }}{{ v.cabin_prices.balcony|floatformat:0|intcomma }}{% else %}&mdash;{% endif %}
+            </td>
             {% endfor %}
           </tr>
           <tr>
             <th class="px-4 py-3">Suite Cabin (pp)</th>
             {% for v in voyages %}
-            <td class="px-4 py-3 font-weight-bold text-ocean-800">{{ v.suite }}</td>
+            <td class="px-4 py-3 font-weight-bold text-ocean-800">
+              {% if v.cabin_prices.suite %}{{ v.currency_symbol }}{{ v.cabin_prices.suite|floatformat:0|intcomma }}{% else %}&mdash;{% endif %}
+            </td>
             {% endfor %}
           </tr>
           <tr>
             <th class="px-4 py-3">Record-Highest Fare</th>
             {% for v in voyages %}
-            <td class="px-4 py-3 text-muted"><del>{{ v.record_high }}</del></td>
+            <td class="px-4 py-3 text-muted">
+              {% if v.record_high %}
+                <del>{{ v.currency_symbol }}{{ v.record_high|floatformat:0|intcomma }}</del>
+              {% else %}
+                &mdash;
+              {% endif %}
+            </td>
             {% endfor %}
           </tr>
           <tr>
             <th class="px-4 py-3">Ship Size &amp; Passengers</th>
             {% for v in voyages %}
-            <td class="px-4 py-3 small">{{ v.ship_stats }}</td>
+            <td class="px-4 py-3 small">{{ v.ship_stats_display }}</td>
             {% endfor %}
           </tr>
           <tr>
@@ -113,5 +135,15 @@
       </table>
     </div>
   </div>
+  {% else %}
+  <div class="card border-ocean-100 rounded-2xl shadow-sm p-5 text-center">
+    <i class="fas fa-columns fa-3x text-ocean-300 mb-3"></i>
+    <h4 class="font-weight-bold text-ocean-900">No Voyages Selected</h4>
+    <p class="text-ocean-600 mb-4">Head back to search results and check up to 3 cruises to compare side-by-side.</p>
+    <div>
+      <a href="{% url 'tracker:results' %}" class="btn btn-ocean rounded-pill px-4">Browse Cruises</a>
+    </div>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{% block title %}Payment – Bussola{% endblock %}
+
+{% block content %}
+
+<h1>Payment Canceled</h1>
+<p>Your payment was not completed.</p>
+<a href="/">Try again</a>
+<p>Stripe Email: {{ stripe_email }}</p>
+<p>Django User Email: {{ django_email }}</p>
+
+<script>
+  alert(
+    "Stripe returned email: {{ stripe_email|escapejs }}\n" +
+    "Logged-in Django email: {{ django_email|escapejs }}"
+  );
+</script>
+
+
+{% endblock %}

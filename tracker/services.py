@@ -1,6 +1,9 @@
+import statistics
 from datetime import timedelta
+from .models import FareObservation,Sailing, Fare
+from django.db import transaction
+from django.db.models import F, ExpressionWrapper, DecimalField
 from django.utils import timezone
-from .models import FareObservation
 
 
 def get_fare_price_trend(fare_id: int, days: int = 90):
@@ -11,10 +14,6 @@ def get_fare_price_trend(fare_id: int, days: int = 90):
         .values("recorded_at", "price", "price_per_night")
         .order_by("recorded_at")
     )
-
-from django.db.models import F, ExpressionWrapper, DecimalField
-from .models import Fare
-
 
 def search_historical_drops(line_slug=None, cabin_category=None, max_price_per_night=None):
     qs = Fare.objects.select_related("sailing", "sailing__ship", "sailing__cruise_line").filter(
@@ -43,8 +42,7 @@ def search_historical_drops(line_slug=None, cabin_category=None, max_price_per_n
 
     return qs
 
-import statistics
-from .models import Sailing, Fare
+
 
 
 def get_comparable_departures_median(sailing: Sailing):
@@ -64,12 +62,6 @@ def get_comparable_departures_median(sailing: Sailing):
         for cabin, prices in by_cabin.items()
         if len(prices) >= 3
     }
-
-import statistics
-from django.db import transaction
-from django.utils import timezone
-from .models import Fare, FareObservation
-
 
 @transaction.atomic
 def record_fare_price(fare: Fare, new_price: float, checked_at=None):

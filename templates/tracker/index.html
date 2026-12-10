@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static humanize %}
 
 {% block title %}Bussola – Set Sail to Your Dream Cruise Holiday{% endblock %}
 
@@ -17,7 +17,11 @@
   <div class="container hero-content text-center">
     <div class="d-inline-flex align-items-center bg-white text-ocean-900 small font-weight-bold px-3 py-1 rounded-pill mb-4 shadow-sm" style="opacity: 0.92;">
       <span class="pulse-dot bg-coral-500 mr-2"></span>
-      Over 12,000 ocean &amp; expedition cruises compared daily
+      {% if upcoming_sailings_count %}
+        Over {{ upcoming_sailings_count|intcomma }} ocean &amp; expedition cruises compared daily
+      {% else %}
+        Ocean &amp; expedition cruises compared daily
+      {% endif %}
     </div>
 
     <h1 class="display-4 font-weight-bold text-white mb-3" style="text-shadow: 0 4px 18px rgba(0,0,0,0.45);">
@@ -36,26 +40,19 @@
             <label class="small font-weight-bold text-ocean-700 text-uppercase mb-1">Departure Port</label>
             <select name="departure" class="custom-select">
               <option value="">Any Port</option>
-              <option value="Miami, FL">Miami, FL</option>
-              <option value="Barcelona, Spain">Barcelona, Spain</option>
-              <option value="Southampton, UK">Southampton, UK</option>
-              <option value="Buenos Aires, Argentina">Buenos Aires</option>
-              <option value="Singapore">Singapore</option>
-              <option value="Hong Kong">Hong Kong</option>
-              <option value="Sydney, Australia">Sydney, Australia</option>
+              {% for port in departure_ports %}
+                <option value="{{ port.name }}">{{ port.name }}</option>
+              {% endfor %}
             </select>
           </div>
 
           <div class="form-group col-md-4 col-lg-2 mb-3 mb-lg-0">
-            <label class="small font-weight-bold text-ocean-700 text-uppercase mb-1">Arrival Port</label>
+            <label class="small font-weight-bold text-ocean-700 text-uppercase mb-1">Destination</label>
             <select name="arrival" class="custom-select">
-              <option value="">Any Port</option>
-              <option value="Caribbean">Caribbean Ports</option>
-              <option value="Mediterranean">Mediterranean</option>
-              <option value="South America">South America</option>
-              <option value="Antarctica">Antarctica Scenic</option>
-              <option value="Alaska">Alaska</option>
-              <option value="Asia">Asia</option>
+              <option value="">Any Region</option>
+              {% for slug, label in destinations %}
+                <option value="{{ slug }}">{{ label }}</option>
+              {% endfor %}
             </select>
           </div>
 
@@ -68,12 +65,9 @@
             <label class="small font-weight-bold text-ocean-700 text-uppercase mb-1">Cruise Line</label>
             <select name="line" class="custom-select">
               <option value="">Any Line</option>
-              <option value="Royal Caribbean">Royal Caribbean</option>
-              <option value="Celebrity Cruises">Celebrity Cruises</option>
-              <option value="Princess Cruises">Princess Cruises</option>
-              <option value="Carnival">Carnival</option>
-              <option value="Norwegian">Norwegian (NCL)</option>
-              <option value="MSC Cruises">MSC Cruises</option>
+              {% for line in cruise_lines %}
+                <option value="{{ line.slug }}">{{ line.name }}</option>
+              {% endfor %}
             </select>
           </div>
 
@@ -93,8 +87,8 @@
       <div class="mt-3 pt-2 text-center small">
         <span class="text-ocean-600 font-weight-bold mr-2">Popular Voyages:</span>
         <a href="{% url 'tracker:results' %}?departure=Miami" class="text-ocean-700 mr-3"><u>Miami &rarr; Caribbean</u></a>
-        <a href="{% url 'tracker:results' %}?arrival=Mediterranean" class="text-ocean-700 mr-3"><u>Mediterranean 10-Nights</u></a>
-        <a href="{% url 'tracker:results' %}?arrival=Antarctica" class="text-ocean-700"><u>South America &amp; Antarctica</u></a>
+        <a href="{% url 'tracker:results' %}?arrival=mediterranean" class="text-ocean-700 mr-3"><u>Mediterranean</u></a>
+        <a href="{% url 'tracker:results' %}?arrival=northern-europe" class="text-ocean-700"><u>Northern Europe</u></a>
       </div>
     </div>
   </div>

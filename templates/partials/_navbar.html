@@ -13,12 +13,12 @@
 
       <div class="collapse navbar-collapse" id="bussolaNavbar">
         <ul class="navbar-nav ml-auto align-items-xl-center small">
-          <li class="nav-item {% if request.resolver_match.url_name == 'results' %}active{% endif %}">
+          {% comment %} <li class="nav-item {% if request.resolver_match.url_name == 'results' %}active{% endif %}">
             <a class="nav-link" href="{% url 'tracker:results' %}"><i class="fas fa-ship mr-1"></i>Find Cruises</a>
           </li>
           <li class="nav-item {% if request.resolver_match.url_name == 'compare' %}active{% endif %}">
             <a class="nav-link" href="{% url 'tracker:compare' %}"><i class="fas fa-columns mr-1"></i>Compare</a>
-          </li>
+          </li> {% endcomment %}
           <li class="nav-item {% if request.resolver_match.url_name == 'price_drop' %}active{% endif %}">
             <a class="nav-link" href="{% url 'trips:price_drop' %}"><i class="fas fa-tags mr-1"></i>Price Drops</a>
           </li>
@@ -31,18 +31,19 @@
           <li class="nav-item {% if request.resolver_match.url_name == 'upgrade' %}active{% endif %}">
             <a class="nav-link font-weight-bold text-warning" href="{% url 'users:upgrade' %}"><i class="fas fa-crown mr-1"></i>Upgrade Pro</a>
           </li>
-          <li class="nav-item dropdown {% if request.resolver_match.url_name in 'about,contact,terms,policies' %}active{% endif %}">
-            <a class="nav-link dropdown-toggle" href="#" id="infoDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-              Company &amp; Legal
-            </a>
-            <div class="dropdown-menu dropdown-menu-right border-0 shadow rounded-xl" aria-labelledby="infoDropdown">
-              <a class="dropdown-item" href="{% url 'tracker:about' %}"><i class="fas fa-info-circle text-ocean-500 mr-2"></i>About Us</a>
-              <a class="dropdown-item" href="{% url 'tracker:contact' %}"><i class="fas fa-envelope text-ocean-500 mr-2"></i>Contact Us</a>
-              <div class="dropdown-divider"></div>
-              <a class="dropdown-item" href="{% url 'tracker:terms' %}"><i class="fas fa-file-contract text-ocean-500 mr-2"></i>Terms &amp; Conditions</a>
-              <a class="dropdown-item" href="{% url 'tracker:policies' %}"><i class="fas fa-shield-alt text-ocean-500 mr-2"></i>Company Policies</a>
-            </div>
+                   <li class="nav-item {% if request.resolver_match.url_name == 'about' %}active{% endif %}">
+            <a class="nav-link" href="{% url 'tracker:about' %}"><i class="fas fa-info-circle mr-1"></i>About Us</a>
           </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'contact' %}active{% endif %}">
+            <a class="nav-link" href="{% url 'tracker:contact' %}"><i class="fas fa-envelope mr-1"></i>Contact Us</a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'terms' %}active{% endif %}">
+            <a class="nav-link" href="{% url 'tracker:terms' %}"><i class="fas fa-file-contract mr-1"></i>Terms</a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'policies' %}active{% endif %}">
+            <a class="nav-link" href="{% url 'tracker:policies' %}"><i class="fas fa-shield-alt mr-1"></i>Policies</a>
+          </li>
+
             <div style="display: flex; align-items: center; gap: 16px;">
                {% if user.is_authenticated %}
             <span style="background-color: #9f3a0f; padding: 4px 10px; border-radius: 6px; font-size: 0.9rem;">

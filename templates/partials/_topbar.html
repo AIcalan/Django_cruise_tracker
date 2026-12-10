@@ -4,8 +4,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <!-- Font Awesome -->
+    <link rel="stylesheet" href={% static "css/all.css" %} />
+    <!-- Bootstrap -->
+    <link rel="stylesheet" href={% static "css/bootstrap.css" %} />
+    <!-- Custom -->
+    <link rel="stylesheet" href={% static "css/style.css" %} />
+    <link rel="stylesheet" href={% static "css/lightbox.min.css" %} />
+    <link rel="icon" type="image/svg.xml" href="{% static "img/favicons.svg" %}" />
   <title>{% block title %}Bussola – Your Ocean Cruise Compass{% endblock %}</title>
-
+ 
+{% if request.user.is_pro %}
+  <span class="badge">PRO Member</span>
+{% else %}
+  <a href="{% url 'users:create-checkout-session' %}">Upgrade to Pro</a>
+{% endif %} 
 
   <!-- Bootstrap v4.6 CSS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">

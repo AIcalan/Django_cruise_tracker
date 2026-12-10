@@ -1,0 +1,346 @@
+{% extends 'base.html' %}
+{% load static humanize %}
+
+{% block title %}{{ sailing.ship.name }} – Cruise Details | Bussola{% endblock %}
+
+{% block extra_head %}
+<script src="https://jsdelivr.net"></script>
+{% endblock %}
+
+{% block content %}
+<!-- Breadcrumb -->
+<div class="bg-white border-bottom border-ocean-100 py-2">
+  <div class="container small text-ocean-500">
+    <a href="{% url 'tracker:index' %}" class="text-ocean-600">Home</a> &rsaquo;
+    <a href="{% url 'tracker:results' %}" class="text-ocean-600">Search Results</a> &rsaquo;
+    <span class="text-ocean-900 font-weight-bold">{{ sailing.itinerary_name|default:sailing.destination_raw }}</span>
+  </div>
+</div>
+
+<div class="container py-5">
+  <div class="row">
+    <!-- Left Main Column -->
+    <div class="col-lg-8 mb-4">
+      <!-- Ship Hero Card -->
+      <div class="position-relative rounded-2xl overflow-hidden shadow mb-4" style="height: 360px;">
+        <img src="{% static 'photos/sunset-ship.jpg' %}" alt="{{ sailing.ship.name }}" class="w-100 h-100" style="object-fit: cover;">
+        {% if drop_pct > 0 %}
+        <span class="drop-badge position-absolute shadow" style="top: 16px; left: 16px;">-{{ drop_pct }}% FROM RECORD HIGH</span>
+        {% endif %}
+        <div class="position-absolute w-100 p-4 text-white" style="bottom: 0; left: 0; background: linear-gradient(to top, rgba(0,18,32,0.88), transparent);">
+          <div class="small text-ocean-200 font-weight-bold text-uppercase">{{ sailing.cruise_line.name }}</div>
+          <h1 class="h2 font-weight-bold mb-1">{{ sailing.ship.name }}</h1>
+          <p class="mb-0 text-ocean-100">
+            {{ sailing.nights }}-Night {{ sailing.itinerary_name|default:sailing.destination_raw }} &middot;
+            {{ sailing.departure_date|date:"M j" }} – {{ sailing.return_date|date:"M j, Y" }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Stats Grid -->
+      <div class="row text-center mb-4">
+        <div class="col-6 col-sm-3 mb-3">
+          <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+            <div class="h4 font-weight-bold text-ocean-700 mb-0">{{ sailing.nights }}</div>
+            <small class="text-ocean-500 text-uppercase font-weight-bold">Nights</small>
+          </div>
+        </div>
+        <div class="col-6 col-sm-3 mb-3">
+          <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+            <div class="h4 font-weight-bold text-ocean-700 mb-0">{{ ports_count }}</div>
+            <small class="text-ocean-500 text-uppercase font-weight-bold">Ports of Call</small>
+          </div>
+        </div>
+        <div class="col-6 col-sm-3 mb-3">
+          <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+            <div class="h4 font-weight-bold text-ocean-700 mb-0">{{ sailing.departure_port.name }}</div>
+            <small class="text-ocean-500 text-uppercase font-weight-bold">
+              {% if sailing.round_trip %}Roundtrip{% elif sailing.end_port %}To {{ sailing.end_port.name }}{% else %}One-Way{% endif %}
+            </small>
+          </div>
+        </div>
+        <div class="col-6 col-sm-3 mb-3">
+          <div class="bg-white rounded-2xl p-3 border border-ocean-100 shadow-sm">
+            {% if sailing.ship.gross_tonnage %}
+              <div class="h4 font-weight-bold text-ocean-700 mb-0">{{ sailing.ship.gross_tonnage|intcomma }}</div>
+              <small class="text-ocean-500 text-uppercase font-weight-bold">Gross Tons</small>
+            {% else %}
+              <div class="h4 font-weight-bold text-ocean-700 mb-0">{{ sailing.sea_days }}</div>
+              <small class="text-ocean-500 text-uppercase font-weight-bold">Sea Days</small>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Price Trend Chart Card -->
+      {% if featured_fare %}
+      <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+          <div>
+            <h4 class="font-weight-bold text-ocean-900 mb-0">Historical Price Trend</h4>
+            <small class="text-ocean-500">
+              Comparing current fare against record-highest price ({{ currency_symbol }}{{ record_high|floatformat:0|intcomma }})
+            </small>
+          </div>
+          <span class="badge badge-pill bg-ocean-100 text-ocean-700 px-3 py-2">
+            {{ featured_fare.get_cabin_category_display }} Cabin ({{ featured_fare.currency }}/pp)
+          </span>
+        </div>
+        <div style="height: 270px;">
+          <canvas id="priceTrendChart"></canvas>
+        </div>
+        {% if savings_amount > 0 %}
+        <div class="alert bg-ocean-50 border-ocean-200 text-ocean-800 small mt-3 mb-0 rounded-xl">
+          <i class="fas fa-info-circle text-ocean-600 mr-1"></i>
+          <strong>Good time to book:</strong> Today's {{ featured_fare.get_cabin_category_display }} fare
+          ({{ currency_symbol }}{{ featured_fare.current_price|floatformat:0|intcomma }}) is
+          <strong>{{ currency_symbol }}{{ savings_amount|floatformat:0|intcomma }} below</strong> its record high of
+          {{ currency_symbol }}{{ record_high|floatformat:0|intcomma }}.
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <!-- Day-by-Day Itinerary -->
+      <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
+        <h4 class="font-weight-bold text-ocean-900 mb-4">Day-by-Day Itinerary</h4>
+        {% for day in itinerary_days %}
+        <div class="timeline-item">
+          <span class="timeline-dot"></span>
+          <div class="font-weight-bold text-ocean-900">
+            Day {{ day.day_number }} &middot; {{ day.date|date:"M j" }} &middot;
+            {% if day.is_sea_day %}
+              Cruising at Sea
+            {% else %}
+              {{ day.ports|join:", " }}
+            {% endif %}
+          </div>
+          <small class="text-ocean-500">
+            {% if day.day_number == 1 %}
+              Embarkation Port
+            {% elif day.day_number == itinerary_days|length %}
+              Disembarkation Port
+            {% elif day.is_sea_day %}
+              Enjoy onboard dining, entertainment &amp; ocean views
+            {% else %}
+              Port of Call
+            {% endif %}
+          </small>
+        </div>
+        {% empty %}
+        <p class="text-ocean-500 mb-0">
+          Ports of call: {% for port in sailing.ports.all %}{{ port.name }}{% if not forloop.last %}, {% endif %}{% empty %}TBA{% endfor %}
+        </p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Right Sticky Pricing Sidebar -->
+    <div class="col-lg-4">
+      <div class="card border-ocean-100 rounded-2xl shadow overflow-hidden sticky-top" style="top: 90px;">
+        <div class="p-4 text-white" style="background: linear-gradient(135deg, #008cb0 0%, #00afd7 100%);">
+          <small class="text-uppercase font-weight-bold" style="opacity: 0.9;">Starting Fare</small>
+          {% if starting_fare %}
+          <div class="display-4 font-weight-bold mb-0">
+            {{ currency_symbol }}{{ starting_fare.current_price|floatformat:0|intcomma }} <span class="h6 font-weight-normal">/pp</span>
+          </div>
+          <small style="opacity: 0.85;">
+            {{ starting_fare.get_cabin_category_display }} cabin &middot;
+            {% if sailing.taxes_included %}Port taxes included{% else %}Taxes &amp; fees extra{% endif %}
+          </small>
+          {% else %}
+          <div class="h3 font-weight-bold mb-0">Call for Pricing</div>
+          {% endif %}
+        </div>
+        <div class="card-body p-4">
+          <h6 class="font-weight-bold text-ocean-900 mb-3">All Cabin Categories</h6>
+          <ul class="list-group list-group-flush mb-4 small">
+            {% for fare in ordered_fares %}
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span>
+                {% if fare.cabin_category == 'inside' %}
+                  <i class="fas fa-bed text-ocean-500 mr-2"></i>
+                {% elif fare.cabin_category == 'outside' %}
+                  <i class="fas fa-water text-ocean-500 mr-2"></i>
+                {% elif fare.cabin_category == 'balcony' %}
+                  <i class="fas fa-sun text-warning mr-2"></i>
+                {% else %}
+                  <i class="fas fa-crown text-coral-500 mr-2"></i>
+                {% endif %}
+                {{ fare.get_cabin_category_display }}
+                {% if fare == featured_fare and drop_pct > 0 %}
+                  <span class="badge bg-sun-400 text-ocean-900 ml-1">Best Value</span>
+                {% endif %}
+              </span>
+              <strong class="text-ocean-800 h6 mb-0">{{ currency_symbol }}{{ fare.current_price|floatformat:0|intcomma }}</strong>
+            </li>
+            {% empty %}
+            <li class="list-group-item px-0 text-ocean-500">No cabin pricing available.</li>
+            {% endfor %}
+          </ul>
+
+         {% if request.user.is_authenticated %}
+         <button type="button" class="btn btn-ocean btn-block py-3 rounded-xl font-weight-bold mb-2 shadow-sm" data-toggle="modal" data-target="#bookCruiseModal">
+              Book on Cruise Line Site <i class="fas fa-external-link-alt ml-1"></i>
+             </button>
+                {% else %}
+            <a href="{% url 'users:login' %}?next={{ request.path }}" class="btn btn-ocean btn-block py-3 rounded-xl font-weight-bold mb-2 shadow-sm">
+                    Sign In to Book <i class="fas fa-sign-in-alt ml-1"></i>
+                    </a>
+                {% endif %}
+            <a href="{% url 'users:alerts' %}?sailing={{ sailing.id }}" class="btn btn-outline-ocean btn-block py-2 rounded-xl">
+            <i class="far fa-bell mr-1"></i> Track Price Alert
+                </a>
+
+          <p class="text-center text-ocean-400 small mt-3 mb-0">Fares refreshed hourly via Bussola Engine</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Book Cruise Modal -->
+<div class="modal fade" id="bookCruiseModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content rounded-2xl border-0 shadow">
+      <div class="modal-header text-white" style="background: linear-gradient(135deg, #008cb0 0%, #00afd7 100%);">
+        <div>
+          <h5 class="modal-title font-weight-bold mb-0">Book with {{ sailing.cruise_line.name }}</h5>
+          <small style="opacity: 0.9;">{{ sailing.ship.name }} &middot; {{ sailing.departure_date|date:"M j, Y" }}</small>
+        </div>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+
+      <form method="POST" action="{% url 'users:create_booking' %}">
+        {% csrf_token %}
+        <div class="modal-body p-4">
+          <div class="form-group">
+            <label class="small font-weight-bold text-ocean-700">Select Cabin &amp; Fare Grade</label>
+            <select name="fare_id" id="modalFareSelect" class="custom-select" required>
+              {% for fare in sailing.fares.all %}
+                {% if fare.current_price %}
+                  <option value="{{ fare.id }}" data-price="{{ fare.current_price }}">
+                    {{ fare.get_cabin_category_display }} – {{ fare.grade_name }} ({{ currency_symbol }}{{ fare.current_price|floatformat:0|intcomma }}/pp)
+                  </option>
+                {% endif %}
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-md-6">
+              <label class="small font-weight-bold text-ocean-700">Number of Guests</label>
+              <input type="number" name="guests_count" id="modalGuestsInput" class="form-control" value="2" min="1" max="10" required>
+            </div>
+            <div class="form-group col-md-6">
+              <label class="small font-weight-bold text-ocean-700">Estimated Total</label>
+              <div class="form-control bg-ocean-50 font-weight-bold text-ocean-900" id="modalTotalDisplay">
+                {% if starting_fare %}{{ currency_symbol }}{{ starting_fare.current_price|floatformat:0|intcomma }}{% else %}&mdash;{% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group mb-0">
+            <label class="small font-weight-bold text-ocean-700">Special Requests / Cabin Notes (Optional)</label>
+            <textarea name="notes" rows="2" class="form-control" placeholder="e.g. Mid-ship preference, dietary notes, celebrating an anniversary"></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-ocean-50 d-flex justify-content-between align-items-center">
+          <small class="text-ocean-600"><i class="fas fa-envelope mr-1"></i> Dispatches directly to {{ sailing.cruise_line.name }}</small>
+          <div>
+            <button type="button" class="btn btn-link text-ocean-600" data-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-ocean rounded-pill px-4 font-weight-bold shadow-sm">
+              Confirm Booking
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+{% endblock %}
+
+{% block extra_js %}
+{% if featured_fare %}
+<script>
+
+  const fareSelect = document.getElementById('modalFareSelect');
+  const guestsInput = document.getElementById('modalGuestsInput');
+  const totalDisplay = document.getElementById('modalTotalDisplay');
+
+  function updateModalTotal() {
+    if (!fareSelect || !guestsInput || !totalDisplay) return;
+    const selectedOption = fareSelect.options[fareSelect.selectedIndex];
+    const price = parseFloat(selectedOption?.dataset.price || 0);
+    const guests = Math.max(1, parseInt(guestsInput.value || 1, 10));
+    if (price > 0) {
+      totalDisplay.textContent = "{{ currency_symbol }}" + (price * guests).toLocaleString();
+    }
+  }
+
+  if (fareSelect && guestsInput) {
+    fareSelect.addEventListener('change', updateModalTotal);
+    guestsInput.addEventListener('input', updateModalTotal);
+    updateModalTotal();
+  }
+
+
+
+
+  const chartLabels = {{ chart_labels_json|safe }};
+  const featuredData = {{ featured_series_json|safe }};
+  const insideData = {{ inside_series_json|safe }};
+  const currencySymbol = "{{ currency_symbol }}";
+
+  if (chartLabels.length > 0) {
+    const datasets = [
+      {
+label: '{{ featured_fare.get_cabin_category_display }} Fare ({{ currency_symbol }})',
+data: featuredData,
+borderColor: '#00afd7',
+backgroundColor: 'rgba(0, 175, 215, 0.14)',
+borderWidth: 3,
+fill: true,
+tension: 0.35,
+pointBackgroundColor: '#008cb0',
+pointRadius: 5
+}
+];
+if (insideData.some(v => v !== null)) {
+datasets.push({
+label: 'Inside Fare ({{ currency_symbol }})',
+data: insideData,
+borderColor: '#ff6b55',
+borderDash:,
+borderWidth: 2,
+fill: false,
+tension: 0.35,
+pointRadius: 4,
+spanGaps: true
+});
+}
+const ctx = document.getElementById('priceTrendChart').getContext('2d');
+new Chart(ctx, {
+type: 'line',
+data: {
+labels: chartLabels,
+datasets: datasets
+},
+options: {
+responsive: true,
+maintainAspectRatio: false,
+scales: {
+y: {
+ticks: { callback: value => currencySymbol + value }
+}
+}
+}
+});
+}
+
+{% endif %}
+{% endblock %}

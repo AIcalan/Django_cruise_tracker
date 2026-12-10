@@ -1,9 +1,8 @@
+import psycopg
+import requests
 import json
 import time
 from datetime import datetime, timezone
-
-import psycopg
-import requests
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils.text import slugify
@@ -17,12 +16,125 @@ API_BASE = "https://cruisepricecheck.com/api/v1"
 
 # # Ingest all 4 supported cruise lines in one loop
 # for line in celebrity royal ncl msc; do
-#     python manage.py ingest_cruise_v1 --line "$line" --max-pages 1
+#      python manage.py ingest_cruise_v1 --line "$line" --max-pages 1
 # done
 
 
 class Command(BaseCommand):
     help = "Fetch cruise fares and day-by-day itineraries from Cruise Price Check API and upsert into PostgreSQL"
+
+    def _extract_fact(self, data: dict, *keys):
+        """Safely extract a value from direct keys or nested {'value': x, 'status': y} dicts."""
+        for key in keys:
+            val = data.get(key)
+            if isinstance(val, dict):
+                val = val.get("value")
+            if val is not None and val != "":
+                return val
+        return None
+
+    def _sync_ships(self, conn, line_slug: str, headers: dict):
+        resp = requests.get(
+            f"{API_BASE}/ships",
+            params={"line": line_slug},
+            headers=headers,
+            timeout=15,
+        )
+        time.sleep(0.25)
+        if resp.status_code != 200 or "application/json" not in resp.headers.get("Content-Type", ""):
+            self.stderr.write(f"Ship sync failed for {line_slug}: HTTP {resp.status_code}")
+            return
+
+        ships = resp.json().get("data") or []
+        now = datetime.now(timezone.utc)
+
+        with conn.cursor() as cur:
+            for ship in ships:
+                ship_name = ship.get("name") or "Unknown"
+                ship_slug = ship.get("slug") or slugify(ship_name)
+                line_info = ship.get("cruiseLine") or {}
+                actual_line_slug = line_info.get("id") or line_slug
+                actual_line_name = line_info.get("name") or actual_line_slug.title()
+
+                # Ensure CruiseLine exists first
+                cur.execute(
+                    """
+                    INSERT INTO tracker_cruiseline (slug, name)
+                    VALUES (%s, %s)
+                    ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name;
+                    """,
+                    (actual_line_slug, actual_line_name),
+                )
+
+                # Extract specs (supports both top-level keys and nested 'facts' dict)
+                facts = ship.get("facts") or ship
+                gross_tonnage = self._extract_fact(facts, "grossTonnage", "tonnage")
+                passengers_double = self._extract_fact(facts, "passengersDouble", "passengers")
+                passengers_max = self._extract_fact(facts, "passengersMax", "maxPassengers")
+                crew = self._extract_fact(facts, "crew")
+                cabins = self._extract_fact(facts, "cabins")
+                length_metres = self._extract_fact(facts, "lengthMetres", "length")
+                beam_metres = self._extract_fact(facts, "beamMetres", "beam")
+                space_ratio = self._extract_fact(facts, "spaceRatio")
+
+                # Handle refurbishments list or string
+                refurbs = ship.get("refurbishments") or facts.get("lastRefurbished")
+                if isinstance(refurbs, list) and refurbs:
+                    last_item = refurbs[-1]
+                    last_refurbished = str(last_item.get("year") or last_item.get("date") or last_item) if isinstance(last_item, dict) else str(last_item)
+                elif refurbs:
+                    last_refurbished = str(refurbs)
+                else:
+                    last_refurbished = None
+
+                cur.execute(
+                    """
+                    INSERT INTO tracker_ship (
+                        slug, cruise_line_id, name, official_name, imo, ship_class, entered_service,
+                        gross_tonnage, passengers_double, passengers_max, crew, cabins,
+                        length_metres, beam_metres, space_ratio, last_refurbished, researched_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (slug) DO UPDATE SET
+                        name = EXCLUDED.name,
+                        official_name = COALESCE(NULLIF(EXCLUDED.official_name, ''), tracker_ship.official_name),
+                        imo = COALESCE(NULLIF(EXCLUDED.imo, ''), tracker_ship.imo),
+                        ship_class = COALESCE(NULLIF(EXCLUDED.ship_class, ''), tracker_ship.ship_class),
+                        entered_service = COALESCE(NULLIF(EXCLUDED.entered_service, ''), tracker_ship.entered_service),
+                        gross_tonnage = COALESCE(EXCLUDED.gross_tonnage, tracker_ship.gross_tonnage),
+                        passengers_double = COALESCE(EXCLUDED.passengers_double, tracker_ship.passengers_double),
+                        passengers_max = COALESCE(EXCLUDED.passengers_max, tracker_ship.passengers_max),
+                        crew = COALESCE(EXCLUDED.crew, tracker_ship.crew),
+                        cabins = COALESCE(EXCLUDED.cabins, tracker_ship.cabins),
+                        length_metres = COALESCE(EXCLUDED.length_metres, tracker_ship.length_metres),
+                        beam_metres = COALESCE(EXCLUDED.beam_metres, tracker_ship.beam_metres),
+                        space_ratio = COALESCE(EXCLUDED.space_ratio, tracker_ship.space_ratio),
+                        last_refurbished = COALESCE(EXCLUDED.last_refurbished, tracker_ship.last_refurbished),
+                        researched_at = EXCLUDED.researched_at;
+                    """,
+                    (
+                        ship_slug,
+                        actual_line_slug,
+                        ship_name,
+                        ship.get("officialName") or ship_name,
+                        str(self._extract_fact(facts, "imo") or ""),
+                        ship.get("shipClass") or "",
+                        str(ship.get("enteredService") or ""),
+                        gross_tonnage,
+                        passengers_double,
+                        passengers_max,
+                        crew,
+                        cabins,
+                        length_metres,
+                        beam_metres,
+                        space_ratio,
+                        last_refurbished,
+                        now,
+                    ),
+                )
+        conn.commit()
+        self.stdout.write(f"Synced {len(ships)} ship(s) for {line_slug}.")
+
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -63,26 +175,31 @@ class Command(BaseCommand):
         next_url = f"{API_BASE}/cruises"
         pages_fetched = 0
 
+        # 1. Sync ships using its own short-lived connection
         with psycopg.connect(conninfo) as conn:
-            while next_url and pages_fetched < options["max_pages"]:
-                resp = requests.get(
-                    next_url,
-                    params=params if pages_fetched == 0 else None,
-                    headers=headers,
-                    timeout=15,
+            self._sync_ships(conn, options["line"], headers)
+
+        # 2. Fetch and upsert each page of sailings with a fresh connection
+        while next_url and pages_fetched < options["max_pages"]:
+            resp = requests.get(
+                next_url,
+                params=params if pages_fetched == 0 else None,
+                headers=headers,
+                timeout=15,
+            )
+            content_type = resp.headers.get("Content-Type", "")
+            if resp.status_code != 200 or "application/json" not in content_type:
+                self.stderr.write(
+                    f"Stopping on HTTP {resp.status_code} ({content_type}): {resp.text[:250]}"
                 )
-                content_type = resp.headers.get("Content-Type", "")
-                if resp.status_code != 200 or "application/json" not in content_type:
-                    self.stderr.write(
-                        f"Stopping on HTTP {resp.status_code} ({content_type}): {resp.text[:250]}"
-                    )
-                    break
+                break
 
-                payload = resp.json()
-                items = payload.get("data") or []
-                if not items:
-                    break
+            payload = resp.json()
+            items = payload.get("data") or []
+            if not items:
+                break
 
+            with psycopg.connect(conninfo) as conn:
                 self._upsert_batch(
                     conn,
                     items,
@@ -91,9 +208,9 @@ class Command(BaseCommand):
                 )
                 conn.commit()
 
-                pages_fetched += 1
-                next_url = (payload.get("links") or {}).get("next")
-                time.sleep(0.5)
+            pages_fetched += 1
+            next_url = (payload.get("links") or {}).get("next")
+            time.sleep(0.5)
 
         self.stdout.write(self.style.SUCCESS(f"Ingested {pages_fetched} page(s) into PostgreSQL."))
 
@@ -186,6 +303,13 @@ class Command(BaseCommand):
 
     def _upsert_batch(self, conn, sailings: list, headers: dict, refresh_days: bool = False):
         now = datetime.now(timezone.utc)
+
+        # Pre-fetch all HTTP details BEFORE opening the DB cursor/transaction
+        details_by_id = {}
+        for item in sailings:
+            ext_id = item.get("id")
+            if ext_id:
+                details_by_id[ext_id] = self._fetch_sailing_detail(ext_id, headers)
 
         with conn.cursor() as cur:
             for item in sailings:
@@ -322,8 +446,12 @@ class Command(BaseCommand):
                                 (sailing_id, port_id),
                         )
                 # 5. Fetch detail endpoint for all cabin fares & day-by-day ports
-                detail = self._fetch_sailing_detail(ext_id, headers) if ext_id else {}
+                # detail = self._fetch_sailing_detail(ext_id, headers) if ext_id else {}
+                # fares_to_upsert = detail.get("fares") or item.get("fares") or []
+                detail = details_by_id.get(ext_id) or {}
                 fares_to_upsert = detail.get("fares") or item.get("fares") or []
+            
+
                 # 5b. Upsert ItineraryDay & tracker_itineraryday_ports
                                 # 5b. Upsert ItineraryDay & tracker_itineraryday_ports
                 if detail.get("days"):

@@ -1,302 +1,209 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static humanize %}
 
 {% block title %}Cruise Search Results – Bussola{% endblock %}
 
 {% block content %}
-<!-- Top Search Summary Bar -->
-<div class="bg-white border-bottom border-ocean-100 py-3 shadow-sm">
-  <div class="container d-flex flex-wrap align-items-center justify-content-between">
-    <div class="mb-2 mb-md-0">
-      <h1 class="h4 font-weight-bold text-ocean-900 mb-0">Cruise Search Results</h1>
-      <small class="text-ocean-600">Select up to <strong>3 voyages</strong> to compare side-by-side</small>
-    </div>
-    <div class="d-flex align-items-center">
-      <select class="custom-select custom-select-sm bg-ocean-50 border-ocean-200 mr-2" style="width: auto;">
-        <option>Sort: Best Value</option>
-        <option>Lowest Price: Low to High</option>
-        <option>Biggest Price Drop %</option>
-        <option>Departure Date</option>
-      </select>
-      <a href="{% url 'tracker:index' %}" class="btn btn-sm btn-outline-ocean rounded-pill px-3">
-        <i class="fas fa-search mr-1"></i> Modify Search
-      </a>
-    </div>
-  </div>
-</div>
+<form id="filterSortForm" method="GET" action="{% url 'tracker:results' %}">
+  <!-- Preserve search parameters from index.html -->
+  {% if request.GET.departure %}<input type="hidden" name="departure" value="{{ request.GET.departure }}">{% endif %}
+  {% if request.GET.arrival %}<input type="hidden" name="arrival" value="{{ request.GET.arrival }}">{% endif %}
+  {% if request.GET.date %}<input type="hidden" name="date" value="{{ request.GET.date }}">{% endif %}
+  {% if request.GET.ship %}<input type="hidden" name="ship" value="{{ request.GET.ship }}">{% endif %}
 
-<div class="container py-5 mb-5">
-  <div class="row">
-    <!-- Left Filter Sidebar -->
-    <aside class="col-lg-3 mb-4">
-      <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
-        <h6 class="font-weight-bold text-ocean-900 mb-3">Price Range (per person)</h6>
-        <div class="custom-control custom-checkbox mb-2">
-          <input type="checkbox" class="custom-control-input" id="price1" checked>
-          <label class="custom-control-label small" for="price1">Under $500</label>
-        </div>
-        <div class="custom-control custom-checkbox mb-2">
-          <input type="checkbox" class="custom-control-input" id="price2" checked>
-          <label class="custom-control-label small" for="price2">$500 – $1,000</label>
-        </div>
-        <div class="custom-control custom-checkbox mb-2">
-          <input type="checkbox" class="custom-control-input" id="price3" checked>
-          <label class="custom-control-label small" for="price3">$1,000 – $2,000</label>
-        </div>
-        <div class="custom-control custom-checkbox">
-          <input type="checkbox" class="custom-control-input" id="price4" checked>
-          <label class="custom-control-label small" for="price4">$2,000+</label>
-        </div>
+  <!-- Top Search Summary Bar -->
+  <div class="bg-white border-bottom border-ocean-100 py-3 shadow-sm">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between">
+      <div class="mb-2 mb-md-0">
+        <h1 class="h4 font-weight-bold text-ocean-900 mb-0">
+          {{ total_results|intcomma }} Cruise Voyage{{ total_results|pluralize }} Found
+        </h1>
+        <small class="text-ocean-600">Select up to <strong>3 voyages</strong> to compare side-by-side</small>
       </div>
-
-      <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
-        <h6 class="font-weight-bold text-ocean-900 mb-3">Cruise Line</h6>
-        <div class="custom-control custom-checkbox mb-2">
-          <input type="checkbox" class="custom-control-input" id="line1" checked>
-          <label class="custom-control-label small" for="line1">Royal Caribbean</label>
-        </div>
-        <div class="custom-control custom-checkbox mb-2">
-          <input type="checkbox" class="custom-control-input" id="line2" checked>
-          <label class="custom-control-label small" for="line2">Celebrity Cruises</label>
-        </div>
-        <div class="custom-control custom-checkbox mb-2">
-          <input type="checkbox" class="custom-control-input" id="line3" checked>
-          <label class="custom-control-label small" for="line3">Carnival</label>
-        </div>
-        <div class="custom-control custom-checkbox">
-          <input type="checkbox" class="custom-control-input" id="line4" checked>
-          <label class="custom-control-label small" for="line4">Norwegian (NCL)</label>
-        </div>
-      </div>
-
-      <div class="card border-ocean-100 rounded-2xl shadow-sm p-4">
-        <h6 class="font-weight-bold text-ocean-900 mb-3">Cabin Category</h6>
-        <div class="custom-control custom-checkbox mb-2">
-          <input type="checkbox" class="custom-control-input" id="cab1" checked>
-          <label class="custom-control-label small" for="cab1">Interior</label>
-        </div>
-        <div class="custom-control custom-checkbox mb-2">
-          <input type="checkbox" class="custom-control-input" id="cab2" checked>
-          <label class="custom-control-label small" for="cab2">Ocean View</label>
-        </div>
-        <div class="custom-control custom-checkbox mb-2">
-          <input type="checkbox" class="custom-control-input" id="cab3" checked>
-          <label class="custom-control-label small" for="cab3">Balcony</label>
-        </div>
-        <div class="custom-control custom-checkbox">
-          <input type="checkbox" class="custom-control-input" id="cab4" checked>
-          <label class="custom-control-label small" for="cab4">Suite</label>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Cruise Listings with Compare Checkboxes (Max 3) -->
-    <div class="col-lg-9">
-      <!-- Voyage 1 -->
-      <div class="card cruise-card bg-white shadow-sm mb-4">
-        <div class="row no-gutters">
-          <div class="col-md-4 position-relative bg-ocean-800 d-flex align-items-center justify-content-center text-white" style="min-height: 220px; background: linear-gradient(135deg, #004662 0%, #00afd7 100%);">
-            <div class="text-center p-3">
-              <i class="fas fa-ship fa-3x mb-2 text-warning"></i>
-              <div class="font-weight-bold">Symphony of the Seas</div>
-              <small class="text-ocean-100">Royal Caribbean</small>
-            </div>
-            <span class="drop-badge position-absolute" style="top: 12px; left: 12px;">-28.1% OFF PEAK</span>
-          </div>
-          <div class="col-md-8 p-4 d-flex flex-column">
-            <div class="d-flex justify-content-between align-items-start mb-2">
-              <div>
-                <span class="text-uppercase small font-weight-bold text-ocean-500">Royal Caribbean &middot; Symphony of the Seas</span>
-                <h5 class="font-weight-bold text-ocean-900 mb-1">7-Night Eastern Caribbean &amp; Perfect Day</h5>
-              </div>
-              <div class="text-right">
-                <small class="text-ocean-500 d-block">Lowest from</small>
-                <span class="h3 font-weight-bold text-ocean-700">$649</span><small class="text-ocean-500">/pp</small>
-              </div>
-            </div>
-
-            <div class="small text-ocean-600 mb-3">
-              <span class="mr-3"><i class="fas fa-map-marker-alt text-coral-500 mr-1"></i>Miami &rarr; Miami</span>
-              <span class="mr-3"><i class="far fa-calendar-alt text-ocean-500 mr-1"></i>Mar 15 – 22, 2027</span>
-              <span><i class="far fa-clock text-ocean-500 mr-1"></i>7 Nights</span>
-            </div>
-
-            <div class="mb-3">
-              <span class="cabin-pill mr-1 mb-1">Interior: <strong>$649</strong></span>
-              <span class="cabin-pill mr-1 mb-1">Ocean View: <strong>$799</strong></span>
-              <span class="cabin-pill mr-1 mb-1">Balcony: <strong>$1,049</strong></span>
-              <span class="cabin-pill mb-1">Suite: <strong>$1,899</strong></span>
-            </div>
-
-            <div class="mt-auto pt-3 border-top border-ocean-100 d-flex flex-wrap justify-content-between align-items-center">
-              <div class="custom-control custom-checkbox">
-                <input type="checkbox" class="custom-control-input voyage-compare-cb" id="cmp1" value="1" data-title="Symphony of the Seas (7N Caribbean)">
-                <label class="custom-control-label font-weight-bold text-ocean-700 small" for="cmp1">
-                  Select to Compare
-                </label>
-              </div>
-              <a href="{% url 'tracker:detail' 1 %}" class="btn btn-ocean btn-sm rounded-pill px-4 py-2 mt-2 mt-sm-0">
-                Details <i class="fas fa-arrow-right ml-1"></i>
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Voyage 2 -->
-      <div class="card cruise-card bg-white shadow-sm mb-4">
-        <div class="row no-gutters">
-          <div class="col-md-4 position-relative d-flex align-items-center justify-content-center text-white" style="min-height: 220px; background: linear-gradient(135deg, #00233b 0%, #006989 100%);">
-            <div class="text-center p-3">
-              <i class="fas fa-snowflake fa-3x mb-2 text-info"></i>
-              <div class="font-weight-bold">Celebrity Equinox</div>
-              <small class="text-ocean-100">Celebrity Cruises</small>
-            </div>
-            <span class="drop-badge position-absolute" style="top: 12px; left: 12px;">-27.5% OFF PEAK</span>
-          </div>
-          <div class="col-md-8 p-4 d-flex flex-column">
-            <div class="d-flex justify-content-between align-items-start mb-2">
-              <div>
-                <span class="text-uppercase small font-weight-bold text-ocean-500">Celebrity Cruises &middot; Celebrity Equinox</span>
-                <h5 class="font-weight-bold text-ocean-900 mb-1">14-Night Argentina &amp; Antarctica Scenic</h5>
-              </div>
-              <div class="text-right">
-                <small class="text-ocean-500 d-block">Lowest from</small>
-                <span class="h3 font-weight-bold text-ocean-700">$1,599</span><small class="text-ocean-500">/pp</small>
-              </div>
-            </div>
-
-            <div class="small text-ocean-600 mb-3">
-              <span class="mr-3"><i class="fas fa-map-marker-alt text-coral-500 mr-1"></i>Buenos Aires &rarr; Buenos Aires</span>
-              <span class="mr-3"><i class="far fa-calendar-alt text-ocean-500 mr-1"></i>Jan 18 – Feb 1, 2028</span>
-              <span><i class="far fa-clock text-ocean-500 mr-1"></i>14 Nights</span>
-            </div>
-
-            <div class="mb-3">
-              <span class="cabin-pill mr-1 mb-1">Interior: <strong>$1,599</strong></span>
-              <span class="cabin-pill mr-1 mb-1">Ocean View: <strong>$1,749</strong></span>
-              <span class="cabin-pill mr-1 mb-1">Balcony: <strong>$1,899</strong></span>
-              <span class="cabin-pill mb-1">Suite: <strong>$3,499</strong></span>
-            </div>
-
-            <div class="mt-auto pt-3 border-top border-ocean-100 d-flex flex-wrap justify-content-between align-items-center">
-              <div class="custom-control custom-checkbox">
-                <input type="checkbox" class="custom-control-input voyage-compare-cb" id="cmp2" value="2" data-title="Celebrity Equinox (14N Antarctica)">
-                <label class="custom-control-label font-weight-bold text-ocean-700 small" for="cmp2">
-                  Select to Compare
-                </label>
-              </div>
-              <a href="{% url 'tracker:detail' 2 %}" class="btn btn-ocean btn-sm rounded-pill px-4 py-2 mt-2 mt-sm-0">
-                Details <i class="fas fa-arrow-right ml-1"></i>
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Voyage 3 -->
-      <div class="card cruise-card bg-white shadow-sm mb-4">
-        <div class="row no-gutters">
-          <div class="col-md-4 position-relative d-flex align-items-center justify-content-center text-white" style="min-height: 220px; background: linear-gradient(135deg, #f97316 0%, #f43f5e 100%);">
-            <div class="text-center p-3">
-              <i class="fas fa-sun fa-3x mb-2 text-warning"></i>
-              <div class="font-weight-bold">Carnival Mardi Gras</div>
-              <small class="text-white">Carnival Cruise Line</small>
-            </div>
-            <span class="badge bg-sun-400 text-ocean-900 font-weight-bold px-3 py-2 rounded-pill position-absolute" style="top: 12px; left: 12px;">HOT HOLIDAY DEAL</span>
-          </div>
-          <div class="col-md-8 p-4 d-flex flex-column">
-            <div class="d-flex justify-content-between align-items-start mb-2">
-              <div>
-                <span class="text-uppercase small font-weight-bold text-ocean-500">Carnival &middot; Mardi Gras</span>
-                <h5 class="font-weight-bold text-ocean-900 mb-1">5-Night Bahamas Sunshine Getaway</h5>
-              </div>
-              <div class="text-right">
-                <small class="text-ocean-500 d-block">Lowest from</small>
-                <span class="h3 font-weight-bold text-ocean-700">$389</span><small class="text-ocean-500">/pp</small>
-              </div>
-            </div>
-
-            <div class="small text-ocean-600 mb-3">
-              <span class="mr-3"><i class="fas fa-map-marker-alt text-coral-500 mr-1"></i>Port Canaveral &rarr; Port Canaveral</span>
-              <span class="mr-3"><i class="far fa-calendar-alt text-ocean-500 mr-1"></i>Apr 3 – 8, 2027</span>
-              <span><i class="far fa-clock text-ocean-500 mr-1"></i>5 Nights</span>
-            </div>
-
-            <div class="mb-3">
-              <span class="cabin-pill mr-1 mb-1">Interior: <strong>$389</strong></span>
-              <span class="cabin-pill mr-1 mb-1">Ocean View: <strong>$499</strong></span>
-              <span class="cabin-pill mr-1 mb-1">Balcony: <strong>$649</strong></span>
-              <span class="cabin-pill mb-1">Suite: <strong>$1,199</strong></span>
-            </div>
-
-            <div class="mt-auto pt-3 border-top border-ocean-100 d-flex flex-wrap justify-content-between align-items-center">
-              <div class="custom-control custom-checkbox">
-                <input type="checkbox" class="custom-control-input voyage-compare-cb" id="cmp3" value="3" data-title="Carnival Mardi Gras (5N Bahamas)">
-                <label class="custom-control-label font-weight-bold text-ocean-700 small" for="cmp3">
-                  Select to Compare
-                </label>
-              </div>
-              <a href="{% url 'tracker:detail' 3 %}" class="btn btn-ocean btn-sm rounded-pill px-4 py-2 mt-2 mt-sm-0">
-                Details <i class="fas fa-arrow-right ml-1"></i>
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Voyage 4 -->
-      <div class="card cruise-card bg-white shadow-sm mb-4">
-        <div class="row no-gutters">
-          <div class="col-md-4 position-relative d-flex align-items-center justify-content-center text-white" style="min-height: 220px; background: linear-gradient(135deg, #006989 0%, #33bfdf 100%);">
-            <div class="text-center p-3">
-              <i class="fas fa-anchor fa-3x mb-2 text-warning"></i>
-              <div class="font-weight-bold">Norwegian Prima</div>
-              <small class="text-white">Norwegian Cruise Line</small>
-            </div>
-          </div>
-          <div class="col-md-8 p-4 d-flex flex-column">
-            <div class="d-flex justify-content-between align-items-start mb-2">
-              <div>
-                <span class="text-uppercase small font-weight-bold text-ocean-500">Norwegian (NCL) &middot; Norwegian Prima</span>
-                <h5 class="font-weight-bold text-ocean-900 mb-1">10-Night Mediterranean &amp; Greek Isles</h5>
-              </div>
-              <div class="text-right">
-                <small class="text-ocean-500 d-block">Lowest from</small>
-                <span class="h3 font-weight-bold text-ocean-700">$1,299</span><small class="text-ocean-500">/pp</small>
-              </div>
-            </div>
-
-            <div class="small text-ocean-600 mb-3">
-              <span class="mr-3"><i class="fas fa-map-marker-alt text-coral-500 mr-1"></i>Barcelona &rarr; Rome (Civitavecchia)</span>
-              <span class="mr-3"><i class="far fa-calendar-alt text-ocean-500 mr-1"></i>May 12 – 22, 2027</span>
-              <span><i class="far fa-clock text-ocean-500 mr-1"></i>10 Nights</span>
-            </div>
-
-            <div class="mb-3">
-              <span class="cabin-pill mr-1 mb-1">Interior: <strong>$1,299</strong></span>
-              <span class="cabin-pill mr-1 mb-1">Ocean View: <strong>$1,499</strong></span>
-              <span class="cabin-pill mr-1 mb-1">Balcony: <strong>$1,899</strong></span>
-              <span class="cabin-pill mb-1">Suite: <strong>$2,999</strong></span>
-            </div>
-
-            <div class="mt-auto pt-3 border-top border-ocean-100 d-flex flex-wrap justify-content-between align-items-center">
-              <div class="custom-control custom-checkbox">
-                <input type="checkbox" class="custom-control-input voyage-compare-cb" id="cmp4" value="4" data-title="Norwegian Prima (10N Mediterranean)">
-                <label class="custom-control-label font-weight-bold text-ocean-700 small" for="cmp4">
-                  Select to Compare
-                </label>
-              </div>
-              <a href="{% url 'tracker:detail' 4 %}" class="btn btn-ocean btn-sm rounded-pill px-4 py-2 mt-2 mt-sm-0">
-                Details <i class="fas fa-arrow-right ml-1"></i>
-              </a>
-            </div>
-          </div>
-        </div>
+      <div class="d-flex align-items-center">
+        <select name="sort" onchange="this.form.submit()" class="custom-select custom-select-sm bg-ocean-50 border-ocean-200 mr-2" style="width: auto;">
+          <option value="date" {% if sort_by == 'date' %}selected{% endif %}>Sort: Departure Date</option>
+          <option value="price_asc" {% if sort_by == 'price_asc' %}selected{% endif %}>Lowest Price: Low to High</option>
+          <option value="price_desc" {% if sort_by == 'price_desc' %}selected{% endif %}>Highest Price: High to Low</option>
+          <option value="nights" {% if sort_by == 'nights' %}selected{% endif %}>Duration: Shortest First</option>
+        </select>
+        <a href="{% url 'tracker:index' %}" class="btn btn-sm btn-outline-ocean rounded-pill px-3">
+          <i class="fas fa-search mr-1"></i> Modify Search
+        </a>
       </div>
     </div>
   </div>
-</div>
+
+  <div class="container py-5 mb-5">
+    <div class="row">
+      <!-- Left Filter Sidebar -->
+      <aside class="col-lg-3 mb-4">
+        <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
+          <h6 class="font-weight-bold text-ocean-900 mb-3">Price Range (per person)</h6>
+          <div class="custom-control custom-checkbox mb-2">
+            <input type="checkbox" name="price" value="under_500" class="custom-control-input" id="price1" {% if 'under_500' in selected_prices %}checked{% endif %}>
+            <label class="custom-control-label small" for="price1">Under 500</label>
+          </div>
+          <div class="custom-control custom-checkbox mb-2">
+            <input type="checkbox" name="price" value="500_1000" class="custom-control-input" id="price2" {% if '500_1000' in selected_prices %}checked{% endif %}>
+            <label class="custom-control-label small" for="price2">500 – 1,000</label>
+          </div>
+          <div class="custom-control custom-checkbox mb-2">
+            <input type="checkbox" name="price" value="1000_2000" class="custom-control-input" id="price3" {% if '1000_2000' in selected_prices %}checked{% endif %}>
+            <label class="custom-control-label small" for="price3">1,000 – 2,000</label>
+          </div>
+          <div class="custom-control custom-checkbox">
+            <input type="checkbox" name="price" value="2000_plus" class="custom-control-input" id="price4" {% if '2000_plus' in selected_prices %}checked{% endif %}>
+            <label class="custom-control-label small" for="price4">2,000+</label>
+          </div>
+        </div>
+
+        <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
+          <h6 class="font-weight-bold text-ocean-900 mb-3">Cruise Line</h6>
+          {% for line in cruise_lines %}
+          <div class="custom-control custom-checkbox {% if not forloop.last %}mb-2{% endif %}">
+            <input type="checkbox" name="lines" value="{{ line.slug }}" class="custom-control-input" id="line_{{ line.slug }}" {% if line.slug in selected_lines %}checked{% endif %}>
+            <label class="custom-control-label small" for="line_{{ line.slug }}">{{ line.name }}</label>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-3">
+          <h6 class="font-weight-bold text-ocean-900 mb-3">Cabin Category</h6>
+          <div class="custom-control custom-checkbox mb-2">
+            <input type="checkbox" name="cabins" value="inside" class="custom-control-input" id="cab1" {% if 'inside' in selected_cabins %}checked{% endif %}>
+            <label class="custom-control-label small" for="cab1">Interior</label>
+          </div>
+          <div class="custom-control custom-checkbox mb-2">
+            <input type="checkbox" name="cabins" value="outside" class="custom-control-input" id="cab2" {% if 'outside' in selected_cabins %}checked{% endif %}>
+            <label class="custom-control-label small" for="cab2">Ocean View</label>
+          </div>
+          <div class="custom-control custom-checkbox mb-2">
+            <input type="checkbox" name="cabins" value="balcony" class="custom-control-input" id="cab3" {% if 'balcony' in selected_cabins %}checked{% endif %}>
+            <label class="custom-control-label small" for="cab3">Balcony</label>
+          </div>
+          <div class="custom-control custom-checkbox">
+            <input type="checkbox" name="cabins" value="suite" class="custom-control-input" id="cab4" {% if 'suite' in selected_cabins %}checked{% endif %}>
+            <label class="custom-control-label small" for="cab4">Suite</label>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-ocean btn-block rounded-xl font-weight-bold shadow-sm">
+          Apply Filters
+        </button>
+        {% if selected_lines or selected_cabins or selected_prices %}
+        <a href="{% url 'tracker:results' %}" class="btn btn-link btn-sm btn-block text-ocean-600 mt-1">
+          Reset Filters
+        </a>
+        {% endif %}
+      </aside>
+
+      <!-- Cruise Listings with Compare Checkboxes (Max 3) -->
+      <div class="col-lg-9">
+        {% for sailing in page_obj %}
+        <div class="card cruise-card bg-white shadow-sm mb-4">
+          <div class="row no-gutters">
+            <div class="col-md-4 position-relative bg-ocean-800 d-flex align-items-center justify-content-center text-white" style="min-height: 220px; background: linear-gradient(135deg, #004662 0%, #00afd7 100%);">
+              <div class="text-center p-3">
+                <i class="fas fa-ship fa-3x mb-2 text-warning"></i>
+                <div class="font-weight-bold">{{ sailing.ship.name }}</div>
+                <small class="text-ocean-100">{{ sailing.cruise_line.name }}</small>
+              </div>
+            </div>
+            <div class="col-md-8 p-4 d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <span class="text-uppercase small font-weight-bold text-ocean-500">
+                    {{ sailing.cruise_line.name }} &middot; {{ sailing.ship.name }}
+                  </span>
+                  <h5 class="font-weight-bold text-ocean-900 mb-1">
+                    {{ sailing.nights }}-Night {{ sailing.itinerary_name|default:sailing.destination_raw }}
+                  </h5>
+                </div>
+                <div class="text-right">
+                  {% if sailing.min_price %}
+                    <small class="text-ocean-500 d-block">Lowest from</small>
+                    <span class="h3 font-weight-bold text-ocean-700">{{ sailing.currency_symbol }}{{ sailing.min_price|floatformat:0|intcomma }}</span><small class="text-ocean-500">/pp</small>
+                  {% else %}
+                    <span class="badge bg-ocean-100 text-ocean-700">Call for Pricing</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="small text-ocean-600 mb-3">
+                <span class="mr-3">
+                  <i class="fas fa-map-marker-alt text-coral-500 mr-1"></i>
+                  {{ sailing.departure_port.name }} &rarr; {% if sailing.end_port %}{{ sailing.end_port.name }}{% else %}{{ sailing.departure_port.name }}{% endif %}
+                </span>
+                <span class="mr-3">
+                  <i class="far fa-calendar-alt text-ocean-500 mr-1"></i>
+                  {{ sailing.departure_date|date:"M j" }} – {{ sailing.return_date|date:"M j, Y" }}
+                </span>
+                <span><i class="far fa-clock text-ocean-500 mr-1"></i>{{ sailing.nights }} Nights</span>
+              </div>
+
+              <div class="mb-3">
+                {% if sailing.cabin_prices.inside %}
+                  <span class="cabin-pill mr-1 mb-1">Interior: <strong>{{ sailing.currency_symbol }}{{ sailing.cabin_prices.inside|floatformat:0|intcomma }}</strong></span>
+                {% endif %}
+                {% if sailing.cabin_prices.outside %}
+                  <span class="cabin-pill mr-1 mb-1">Ocean View: <strong>{{ sailing.currency_symbol }}{{ sailing.cabin_prices.outside|floatformat:0|intcomma }}</strong></span>
+                {% endif %}
+                {% if sailing.cabin_prices.balcony %}
+                  <span class="cabin-pill mr-1 mb-1">Balcony: <strong>{{ sailing.currency_symbol }}{{ sailing.cabin_prices.balcony|floatformat:0|intcomma }}</strong></span>
+                {% endif %}
+                {% if sailing.cabin_prices.suite %}
+                  <span class="cabin-pill mb-1">Suite: <strong>{{ sailing.currency_symbol }}{{ sailing.cabin_prices.suite|floatformat:0|intcomma }}</strong></span>
+                {% endif %}
+              </div>
+
+                            <div class="mt-auto pt-3 border-top border-ocean-100 d-flex flex-wrap justify-content-between align-items-center">
+                <div class="custom-control custom-checkbox">
+                  <input type="checkbox" class="custom-control-input voyage-compare-cb" id="cmp_{{ sailing.id }}" value="{{ sailing.id }}" data-title="{{ sailing.ship.name }} ({{ sailing.nights }}N)">
+                  <label class="custom-control-label font-weight-bold text-ocean-700 small" for="cmp_{{ sailing.id }}">
+                    Select to Compare
+                  </label>
+                </div>
+                <a href="{% url 'tracker:detail' sailing.id %}" class="btn btn-ocean btn-sm rounded-pill px-4 py-2 mt-2 mt-sm-0">
+                  Details <i class="fas fa-arrow-right ml-1"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% empty %}
+        <div class="card border-ocean-100 rounded-2xl shadow-sm p-5 text-center">
+          <i class="fas fa-compass fa-3x text-ocean-300 mb-3"></i>
+          <h4 class="font-weight-bold text-ocean-900">No Matching Voyages Found</h4>
+          <p class="text-ocean-600 mb-4">Try clearing your sidebar filters or broadening your search dates.</p>
+          <a href="{% url 'tracker:results' %}" class="btn btn-ocean rounded-pill px-4">View All Sailings</a>
+        </div>
+        {% endfor %}
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+        <nav aria-label="Search results pagination" class="mt-4">
+          <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+              <li class="page-item">
+                <a class="page-link" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.previous_page_number }}">&laquo; Previous</a>
+              </li>
+            {% endif %}
+            <li class="page-item disabled">
+              <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+            </li>
+            {% if page_obj.has_next %}
+              <li class="page-item">
+                <a class="page-link" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.next_page_number }}">Next &raquo;</a>
+              </li>
+            {% endif %}
+          </ul>
+        </nav>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</form>
 
 <!-- Sticky Bottom Compare Bar (Up to 3 Voyages) -->
 <div id="compareBar" class="compare-floating-bar d-none-bar py-3">
@@ -328,7 +235,6 @@
   function updateCompareBar() {
     const selected = Array.from(checkboxes).filter(cb => cb.checked);
 
-    // Disable remaining checkboxes when 3 are checked
     checkboxes.forEach(cb => {
       if (!cb.checked) {
         cb.disabled = selected.length >= 3;

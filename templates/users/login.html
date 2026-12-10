@@ -25,10 +25,10 @@
       <!-- Social Login Buttons -->
       <div class="mb-4">
         <form method="POST" action="{% provider_login_url 'google' %}" class="mb-2">
-        {% csrf_token %}
-         <button type="submit" class="btn btn-social-google btn-block rounded-pill py-2 shadow-sm">
-         <i class="fab fa-google text-danger mr-2"></i> Log in with Google
-        </button>
+          {% csrf_token %}
+          <button type="submit" class="btn btn-social-google btn-block rounded-pill py-2 shadow-sm">
+            <i class="fab fa-google text-danger mr-2"></i> Log in with Google
+          </button>
         </form>
           {% csrf_token %}
           <input type="hidden" name="provider" value="Apple">

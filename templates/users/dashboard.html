@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
 {% block title %}User Dashboard – Bussola{% endblock %}
 
@@ -6,15 +7,21 @@
 <section class="ocean-banner py-4">
   <div class="container py-2 d-flex flex-wrap justify-content-between align-items-center">
     <div>
-      <span class="badge bg-sun-400 text-ocean-900 font-weight-bold px-3 py-1 rounded-pill mb-2">Free Explorer Plan</span>
-      <h1 class="h2 font-weight-bold mb-1">Welcome back, Charlotte!</h1>
+      {% if request.user.is_pro %}
+        <span class="badge bg-sun-400 text-ocean-900 font-weight-bold px-3 py-1 rounded-pill mb-2">Bussola Pro Plan</span>
+      {% else %}
+        <span class="badge bg-sun-400 text-ocean-900 font-weight-bold px-3 py-1 rounded-pill mb-2">Free Explorer Plan</span>
+      {% endif %}
+      <h1 class="h2 font-weight-bold mb-1">Welcome back, {{ request.user.first_name|default:request.user.username }}!</h1>
       <p class="text-ocean-100 mb-0">Manage your saved cruise preferences, must-visit waypoints, and booking history.</p>
     </div>
+    {% if not request.user.is_pro %}
     <div class="mt-3 mt-md-0">
       <a href="{% url 'users:upgrade' %}" class="btn btn-coral rounded-pill px-4 py-2 font-weight-bold shadow">
         <i class="fas fa-crown mr-1"></i> Upgrade to Bussola Pro
       </a>
     </div>
+    {% endif %}
   </div>
 </section>
 
@@ -35,13 +42,13 @@
     <div class="col-6 col-md-3 mb-3">
       <div class="card border-ocean-100 rounded-2xl p-3 shadow-sm bg-white">
         <small class="text-ocean-500 font-weight-bold text-uppercase">Saved Routes</small>
-        <div class="h3 font-weight-bold text-ocean-900 mb-0">2</div>
+        <div class="h3 font-weight-bold text-ocean-900 mb-0">{{ saved_routes_count }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3 mb-3">
       <div class="card border-ocean-100 rounded-2xl p-3 shadow-sm bg-white">
         <small class="text-ocean-500 font-weight-bold text-uppercase">Active Fare Alerts</small>
-        <div class="h3 font-weight-bold text-coral-500 mb-0">3</div>
+        <div class="h3 font-weight-bold text-coral-500 mb-0">{{ active_alerts_count }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3 mb-3">
@@ -52,8 +59,8 @@
     </div>
     <div class="col-6 col-md-3 mb-3">
       <div class="card border-ocean-100 rounded-2xl p-3 shadow-sm bg-white">
-        <small class="text-ocean-500 font-weight-bold text-uppercase">Total Fare Saved</small>
-        <div class="h3 font-weight-bold text-success mb-0">$1,240</div>
+        <small class="text-ocean-500 font-weight-bold text-uppercase">Total Bookings</small>
+        <div class="h3 font-weight-bold text-success mb-0">{{ bookings|length }}</div>
       </div>
     </div>
   </div>
@@ -75,36 +82,37 @@
                 <input type="month" name="departure_month" class="form-control" value="{{ prefs.departure_month }}">
               </div>
               <div class="form-group col-md-6">
-                <label class="small font-weight-bold text-ocean-700">Preferred Cruise Line(s)</label>
+                <label class="small font-weight-bold text-ocean-700">Preferred Cruise Line</label>
                 <select name="cruise_line" class="custom-select">
-                  <option {% if prefs.cruise_line == "Celebrity Cruises & Princess" %}selected{% endif %}>Celebrity Cruises &amp; Princess</option>
-                  <option {% if prefs.cruise_line == "Royal Caribbean" %}selected{% endif %}>Royal Caribbean</option>
-                  <option {% if prefs.cruise_line == "Norwegian (NCL)" %}selected{% endif %}>Norwegian (NCL)</option>
-                  <option {% if prefs.cruise_line == "MSC Cruises" %}selected{% endif %}>MSC Cruises</option>
-                  <option {% if prefs.cruise_line == "All Cruise Lines" %}selected{% endif %}>All Cruise Lines</option>
+                  <option value="All Cruise Lines" {% if prefs.cruise_line == "All Cruise Lines" %}selected{% endif %}>All Cruise Lines</option>
+                  {% for line in cruise_lines %}
+                    <option value="{{ line.slug }}" {% if prefs.cruise_line == line.slug or prefs.cruise_line == line.name %}selected{% endif %}>
+                      {{ line.name }}
+                    </option>
+                  {% endfor %}
                 </select>
               </div>
             </div>
 
             <div class="form-group">
               <label class="small font-weight-bold text-ocean-700">Preferred Ship(s)</label>
-              <input type="text" name="preferred_ships" class="form-control" value="{{ prefs.preferred_ships }}">
+              <input type="text" name="preferred_ships" class="form-control" placeholder="e.g. Symphony of the Seas, Celebrity Apex" value="{{ prefs.preferred_ships }}">
             </div>
 
             <div class="form-row">
               <div class="form-group col-md-6">
                 <label class="small font-weight-bold text-ocean-700">Departure Port</label>
-                <input type="text" name="departure_port" class="form-control" value="{{ prefs.departure_port }}">
+                <input type="text" name="departure_port" class="form-control" placeholder="e.g. Miami" value="{{ prefs.departure_port }}">
               </div>
               <div class="form-group col-md-6">
                 <label class="small font-weight-bold text-ocean-700">Destination Port</label>
-                <input type="text" name="destination_port" class="form-control" value="{{ prefs.destination_port }}">
+                <input type="text" name="destination_port" class="form-control" placeholder="e.g. Caribbean" value="{{ prefs.destination_port }}">
               </div>
             </div>
 
             <div class="form-group">
               <label class="small font-weight-bold text-ocean-700">Ports That Must Pass Through (Waypoints)</label>
-              <input type="text" name="must_pass_ports" class="form-control" value="{{ prefs.must_pass_ports }}">
+              <input type="text" name="must_pass_ports" class="form-control" placeholder="e.g. Cozumel, St. Thomas" value="{{ prefs.must_pass_ports }}">
               <small class="form-text text-ocean-500">Comma-separated list of required stops along the route.</small>
             </div>
 
@@ -127,11 +135,11 @@
             <div class="form-row">
               <div class="form-group col-md-6">
                 <label class="small font-weight-bold text-ocean-700">Target Price Min ({{ prefs.currency }}/pp)</label>
-                <input type="number" name="target_min" class="form-control" value="{{ prefs.target_min }}">
+                <input type="number" step="0.01" name="target_min" class="form-control" value="{{ prefs.target_min|default_if_none:'' }}">
               </div>
               <div class="form-group col-md-6">
                 <label class="small font-weight-bold text-ocean-700">Target Price Max ({{ prefs.currency }}/pp)</label>
-                <input type="number" name="target_max" class="form-control" value="{{ prefs.target_max }}">
+                <input type="number" step="0.01" name="target_max" class="form-control" value="{{ prefs.target_max|default_if_none:'' }}">
               </div>
             </div>
 
@@ -151,53 +159,55 @@
           <a href="{% url 'tracker:results' %}" class="small font-weight-bold text-ocean-600">+ Book New</a>
         </div>
         <div class="card-body p-4 bg-white">
-          <!-- Booking 1 -->
-          <div class="border border-ocean-100 rounded-xl p-3 mb-3 bg-ocean-50">
+          {% for booking in bookings %}
+          <div class="border border-ocean-100 rounded-xl p-3 {% if not forloop.last %}mb-3{% endif %} {% if booking.status == 'CONFIRMED' %}bg-ocean-50{% endif %}">
             <div class="d-flex justify-content-between align-items-start mb-1">
-              <span class="badge badge-primary rounded-pill px-3">Upcoming Sailing</span>
-              <strong class="text-ocean-800">$1,049 / pp</strong>
+              {% if booking.status == 'CONFIRMED' %}
+                <span class="badge badge-primary rounded-pill px-3">Confirmed Sailing</span>
+              {% elif booking.status == 'COMPLETED' %}
+                <span class="badge badge-success rounded-pill px-3">Completed</span>
+              {% elif booking.status == 'PENDING' %}
+                <span class="badge badge-warning rounded-pill px-3">Pending Payment</span>
+              {% else %}
+                <span class="badge badge-secondary rounded-pill px-3">{{ booking.get_status_display }}</span>
+              {% endif %}
+              <strong class="text-ocean-800">{{ booking.currency_symbol }}{{ booking.price_per_person|floatformat:0|intcomma }} / pp</strong>
             </div>
-            <h6 class="font-weight-bold text-ocean-900 mb-1">Symphony of the Seas &middot; 7-Night Eastern Caribbean</h6>
+            <h6 class="font-weight-bold text-ocean-900 mb-1">
+              {{ booking.fare.sailing.ship.name }} &middot; {{ booking.fare.sailing.nights }}-Night {{ booking.fare.sailing.itinerary_name|default:booking.fare.sailing.destination_raw }}
+            </h6>
             <div class="small text-ocean-600 mb-2">
-              <i class="far fa-calendar-alt mr-1"></i> Mar 15 – 22, 2027 &middot; Balcony Cabin (Deck 9)
+                      <div class="small text-ocean-600 mb-2">
+              <i class="far fa-calendar-alt mr-1"></i>
+              {{ booking.fare.sailing.departure_date|date:"M j" }} – {{ booking.fare.sailing.return_date|date:"M j, Y" }}
+              &middot; {{ booking.fare.get_cabin_category_display }} ({{ booking.fare.grade_name }}) &middot; {{ booking.guests_count }} Guests
             </div>
             <div class="d-flex justify-content-between align-items-center small">
-              <span class="text-ocean-500">Ref: #BSL-88412</span>
-              <a href="{% url 'tracker:detail' 1 %}" class="font-weight-bold text-ocean-600">View Itinerary &rarr;</a>
-            </div>
-          </div>
+              <span class="text-ocean-500">Ref: #{{ booking.booking_reference }}</span>
 
-          <!-- Booking 2 -->
-          <div class="border border-ocean-100 rounded-xl p-3 mb-3">
-            <div class="d-flex justify-content-between align-items-start mb-1">
-              <span class="badge badge-success rounded-pill px-3">Completed</span>
-              <strong class="text-ocean-800">$1,320 / pp</strong>
-            </div>
-            <h6 class="font-weight-bold text-ocean-900 mb-1">Norwegian Prima &middot; 10-Night Mediterranean &amp; Greek Isles</h6>
-            <div class="small text-ocean-600 mb-2">
-              <i class="far fa-calendar-alt mr-1"></i> May 10 – 20, 2026 &middot; Ocean View Cabin
-            </div>
-            <div class="d-flex justify-content-between align-items-center small">
-              <span class="text-ocean-500">Ref: #BSL-64902</span>
-              <a href="{% url 'tracker:detail' 4 %}" class="font-weight-bold text-ocean-600">Book Again &rarr;</a>
-            </div>
-          </div>
+              <div class="d-flex align-items-center">
+                {% if booking.status == 'PENDING' or booking.status == 'CONFIRMED' %}
+                  <form method="POST" action="{% url 'users:cancel_booking' booking.id %}" class="d-inline mr-3" onsubmit="return confirm('Cancel booking #{{ booking.booking_reference }}?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-0">
+                      Cancel Booking
+                    </button>
+                  </form>
+                {% endif %}
 
-          <!-- Booking 3 -->
-          <div class="border border-ocean-100 rounded-xl p-3">
-            <div class="d-flex justify-content-between align-items-start mb-1">
-              <span class="badge badge-success rounded-pill px-3">Completed</span>
-              <strong class="text-ocean-800">$589 / pp</strong>
-            </div>
-            <h6 class="font-weight-bold text-ocean-900 mb-1">Majestic Princess &middot; 7-Night East Asia Discovery</h6>
-            <div class="small text-ocean-600 mb-2">
-              <i class="far fa-calendar-alt mr-1"></i> Oct 14 – 21, 2025 &middot; Interior Cabin
-            </div>
-            <div class="d-flex justify-content-between align-items-center small">
-              <span class="text-ocean-500">Ref: #BSL-41098</span>
-              <a href="{% url 'tracker:detail' 5 %}" class="font-weight-bold text-ocean-600">Book Again &rarr;</a>
+                <a href="{% url 'tracker:detail' booking.fare.sailing.id %}" class="font-weight-bold text-ocean-600">
+                  {% if booking.status == 'COMPLETED' %}Book Again &rarr;{% else %}View Itinerary &rarr;{% endif %}
+                </a>
+              </div>
             </div>
           </div>
+          {% empty %}
+          <div class="text-center py-4">
+            <i class="fas fa-suitcase-rolling fa-2x text-ocean-300 mb-2"></i>
+            <p class="small text-ocean-500 mb-3">You haven't made any cruise bookings yet.</p>
+            <a href="{% url 'tracker:results' %}" class="btn btn-sm btn-ocean rounded-pill px-4">Explore Cruises</a>
+          </div>
+          {% endfor %}
         </div>
       </div>
     </div>
