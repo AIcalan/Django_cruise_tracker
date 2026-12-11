@@ -8,11 +8,11 @@
 <section class="ocean-banner py-5 text-center">
   <div class="container py-2">
     <span class="badge badge-pill bg-white text-ocean-900 px-3 py-2 mb-3 font-weight-bold">
-      <span class="pulse-dot bg-coral-500 mr-1"></span> Ranked vs. Historical Median Fare
+      <span class="pulse-dot bg-coral-500 mr-1"></span> Ranked vs. Historical High Fare
     </span>
     <h1 class="display-4 font-weight-bold mb-2">Top 50 Cruise Price Drops</h1>
     <p class="lead text-ocean-100 mx-auto mb-0" style="max-width: 680px;">
-      The 50 sailings with the steepest percentage discounts compared to their historical median prices.
+      The 50 sailings with the steepest percentage discounts compared to their historical high prices.
     </p>
   </div>
 </section>
@@ -32,7 +32,7 @@
       </select>
       <select name="cabin" onchange="this.form.submit()" class="custom-select custom-select-sm border-ocean-200">
         <option value="">All Cabin Types</option>
-        <option value="inside" {% if selected_cabin == 'inside' %}selected{% endif %}>Interior</option>
+        <option value="inside" {% if selected_cabin == 'inside' %}selected{% endif %}>Inside</option>
         <option value="outside" {% if selected_cabin == 'outside' %}selected{% endif %}>Ocean View</option>
         <option value="balcony" {% if selected_cabin == 'balcony' %}selected{% endif %}>Balcony</option>
         <option value="suite" {% if selected_cabin == 'suite' %}selected{% endif %}>Suite</option>
@@ -51,7 +51,7 @@
             <th class="py-3">Cabin</th>
             <th class="py-3">Departure</th>
             <th class="py-3">Current Price</th>
-            <th class="py-3">Historical Median</th>
+            <th class="py-3">Historical High<i class="fas fa-route-highway    "></i></th>
             <th class="py-3">Drop %</th>
             <th class="py-3 pr-4 text-right">Action</th>
           </tr>
@@ -61,24 +61,24 @@
           <tr>
             <td class="pl-4 font-weight-bold text-ocean-500 align-middle">#{{ forloop.counter }}</td>
             <td class="align-middle">
-              <div class="font-weight-bold text-ocean-900">{{ fare.sailing.ship.name }}</div>
+              <div class="font-weight-bold text-ocean-900">{{ fare.ship_name }}</div>
               <small class="text-ocean-500">
-                {{ fare.sailing.cruise_line.name }} &middot; {{ fare.sailing.nights }}-Night {{ fare.sailing.itinerary_name|default:fare.sailing.destination_raw }}
+                {{ fare.cruise_line_name }} &middot; {{ fare.nights }}-Night {{ fare.itinerary_name|default:fare.destination_raw }}
               </small>
             </td>
             <td class="align-middle small text-ocean-700">
               {{ fare.get_cabin_category_display }} ({{ fare.grade_name }})
             </td>
-            <td class="align-middle small">{{ fare.sailing.departure_date|date:"M j, Y" }}</td>
+            <td class="align-middle small">{{ fare.departure_date|date:"M j, Y" }}</td>
             <td class="align-middle font-weight-bold text-ocean-700">
               {% if fare.currency == 'GBP' %}£{% elif fare.currency == 'EUR' %}€{% else %}${% endif %}{{ fare.current_price|floatformat:0|intcomma }}
             </td>
             <td class="align-middle text-muted">
-              <del>{% if fare.currency == 'GBP' %}£{% elif fare.currency == 'EUR' %}€{% else %}${% endif %}{{ fare.historical_median|floatformat:0|intcomma }}</del>
+              <del>{% if fare.currency == 'GBP' %}£{% elif fare.currency == 'EUR' %}€{% else %}${% endif %}{{ fare.record_high|floatformat:0|intcomma }}</del>
             </td>
-            <td class="align-middle"><span class="drop-badge">-{{ fare.discount_pct }}%</span></td>
+            <td class="align-middle"><span class="drop-badge">-{{ fare.discount_pct|floatformat:2 }}%</span></td>
             <td class="pr-4 align-middle text-right">
-              <a href="{% url 'tracker:detail' fare.sailing.id %}" class="btn btn-sm btn-ocean rounded-pill px-3">Details</a>
+              <a href="{% url 'tracker:detail' fare.sailing_id %}" class="btn btn-sm btn-ocean rounded-pill px-3">Details</a>
             </td>
           </tr>
           {% empty %}
