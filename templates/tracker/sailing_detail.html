@@ -3,8 +3,9 @@
 
 {% block title %}{{ sailing.ship.name }} – Cruise Details | Bussola{% endblock %}
 
+
 {% block extra_head %}
-<script src="https://jsdelivr.net"></script>
+<script src="{% static 'js/chart.umd.min.js' %}"></script>
 {% endblock %}
 
 {% block content %}
@@ -265,9 +266,7 @@
 {% endblock %}
 
 {% block extra_js %}
-{% if featured_fare %}
 <script>
-
   const fareSelect = document.getElementById('modalFareSelect');
   const guestsInput = document.getElementById('modalGuestsInput');
   const totalDisplay = document.getElementById('modalTotalDisplay');
@@ -288,59 +287,94 @@
     updateModalTotal();
   }
 
-
-
-
+  {% if featured_fare %}
   const chartLabels = {{ chart_labels_json|safe }};
   const featuredData = {{ featured_series_json|safe }};
   const insideData = {{ inside_series_json|safe }};
   const currencySymbol = "{{ currency_symbol }}";
+  const currentPrice = {{ featured_fare.current_price|floatformat:2 }};
+  const recordHigh = {{ record_high|default:featured_fare.current_price|floatformat:2 }};
 
-  if (chartLabels.length > 0) {
-    const datasets = [
-      {
-label: '{{ featured_fare.get_cabin_category_display }} Fare ({{ currency_symbol }})',
-data: featuredData,
-borderColor: '#00afd7',
-backgroundColor: 'rgba(0, 175, 215, 0.14)',
-borderWidth: 3,
-fill: true,
-tension: 0.35,
-pointBackgroundColor: '#008cb0',
-pointRadius: 5
-}
-];
-if (insideData.some(v => v !== null)) {
-datasets.push({
-label: 'Inside Fare ({{ currency_symbol }})',
-data: insideData,
-borderColor: '#ff6b55',
-borderDash:,
-borderWidth: 2,
-fill: false,
-tension: 0.35,
-pointRadius: 4,
-spanGaps: true
-});
-}
-const ctx = document.getElementById('priceTrendChart').getContext('2d');
-new Chart(ctx, {
-type: 'line',
-data: {
-labels: chartLabels,
-datasets: datasets
-},
-options: {
-responsive: true,
-maintainAspectRatio: false,
-scales: {
-y: {
-ticks: { callback: value => currencySymbol + value }
-}
-}
-}
-});
-}
+  const canvasEl = document.getElementById('priceTrendChart');
+  if (canvasEl && typeof Chart !== 'undefined') {
+    const ctx = canvasEl.getContext('2d');
 
-{% endif %}
+    if (chartLabels.length <= 1) {
+      // Single observation date: render Record High vs. Current Fare bar chart
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: new Array('Record High Fare', 'Current Fare (' + (chartLabels[0] || 'Today') + ')'),
+          datasets: new Array({
+            label: '{{ featured_fare.get_cabin_category_display }} Fare (' + currencySymbol + ')',
+            data: new Array(recordHigh, currentPrice),
+            backgroundColor: new Array('rgba(255, 107, 85, 0.85)', 'rgba(0, 175, 215, 0.85)'),
+            borderColor: new Array('#ff6b55', '#008cb0'),
+            borderWidth: 2,
+            borderRadius: 8,
+            barPercentage: 0.45
+          })
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: {
+              beginAtZero: false,
+              ticks: { callback: value => currencySymbol + value.toLocaleString() }
+            }
+          }
+        }
+      });
+    } else {
+      // Multiple observation dates: render historical line chart
+      const datasets = new Array({
+        label: '{{ featured_fare.get_cabin_category_display }} Fare (' + currencySymbol + ')',
+        data: featuredData,
+        borderColor: '#00afd7',
+        backgroundColor: 'rgba(0, 175, 215, 0.14)',
+        borderWidth: 3,
+        fill: true,
+        tension: 0.35,
+        pointBackgroundColor: '#008cb0',
+        pointRadius: 5
+      });
+
+      if (insideData.some(v => v !== null)) {
+        datasets.push({
+          label: 'Inside Fare (' + currencySymbol + ')',
+          data: insideData,
+          borderColor: '#ff6b55',
+          borderDash: new Array(5, 5),
+          borderWidth: 2,
+          fill: false,
+          tension: 0.35,
+          pointRadius: 4,
+          spanGaps: true
+        });
+      }
+
+      new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: chartLabels,
+          datasets: datasets
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              ticks: { callback: value => currencySymbol + value.toLocaleString() }
+            }
+          }
+        }
+      });
+    }
+  }
+  {% endif %}
+</script>
 {% endblock %}

@@ -341,8 +341,9 @@ def sailing_detail(request, sailing_id):
 
     # Featured fare for the chart & drop badge (prefer Balcony, fallback to lowest fare)
     featured_fare = fares_by_category.get("balcony") or starting_fare
+    inside_fare = fares_by_category.get("inside")
 
-    # 2. Fetch historical price observations from trips_fare_observation
+    # 2. Fetch historical price observations in a single query
     chart_labels = []
     featured_series = []
     inside_series = []
@@ -351,22 +352,33 @@ def sailing_detail(request, sailing_id):
     savings_amount = 0
 
     if featured_fare:
+        target_fare_ids = [featured_fare.id]
+        if inside_fare and inside_fare.id != featured_fare.id:
+            target_fare_ids.append(inside_fare.id)
+
         with connection.cursor() as cur:
             cur.execute(
                 """
-                SELECT DATE(recorded_at) AS obs_date, MIN(price) AS min_price
+                SELECT fare_id, DATE(recorded_at) AS obs_date, MIN(price) AS min_price
                 FROM trips_fare_observation
-                WHERE fare_id = %s
-                GROUP BY DATE(recorded_at)
+                WHERE fare_id = ANY(%s)
+                GROUP BY fare_id, DATE(recorded_at)
                 ORDER BY obs_date ASC;
                 """,
-                [featured_fare.id],
+                [target_fare_ids],
             )
-            featured_rows = cur.fetchall()
+            obs_rows = cur.fetchall()
+
+        featured_rows = [(row[1], float(row[2])) for row in obs_rows if row[0] == featured_fare.id]
+        inside_map = {
+            row[1].strftime("%b %d, %Y"): float(row[2])
+            for row in obs_rows
+            if inside_fare and row[0] == inside_fare.id
+        }
 
         if featured_rows:
-            chart_labels = [row[0].strftime("%b %d, %Y") for row in featured_rows]
-            featured_series = [float(row[1]) for row in featured_rows]
+            chart_labels = [d.strftime("%b %d, %Y") for d, _ in featured_rows]
+            featured_series = [price for _, price in featured_rows]
             record_high = max(featured_series)
         else:
             chart_labels = [sailing.departure_date.strftime("%b %d, %Y")]
@@ -378,24 +390,7 @@ def sailing_detail(request, sailing_id):
             savings_amount = round(record_high - current_val, 2)
             drop_pct = round((savings_amount / record_high) * 100, 1)
 
-        # Optional secondary series (Inside cabin) aligned to the same dates
-        inside_fare = fares_by_category.get("inside")
         if inside_fare and inside_fare.id != featured_fare.id:
-            with connection.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT DATE(recorded_at) AS obs_date, MIN(price) AS min_price
-                    FROM trips_fare_observation
-                    WHERE fare_id = %s
-                    GROUP BY DATE(recorded_at)
-                    ORDER BY obs_date ASC;
-                    """,
-                    [inside_fare.id],
-                )
-                inside_map = {
-                    row[0].strftime("%b %d, %Y"): float(row[1])
-                    for row in cur.fetchall()
-                }
             inside_series = [inside_map.get(lbl) for lbl in chart_labels]
 
     # 3. Build Day-by-Day Itinerary via sailing.days (related_name="days")
@@ -423,13 +418,14 @@ def sailing_detail(request, sailing_id):
         "drop_pct": drop_pct,
         "savings_amount": savings_amount,
         "itinerary_days": itinerary_days,
-        "ports_count": sailing.ports.count(),
+        "ports_count": len(sailing.ports.all()),
         "currency_symbol": currency_symbol,
         "chart_labels_json": json.dumps(chart_labels),
         "featured_series_json": json.dumps(featured_series),
         "inside_series_json": json.dumps(inside_series),
     }
     return render(request, "tracker/sailing_detail.html", context)
+
 
 
 
