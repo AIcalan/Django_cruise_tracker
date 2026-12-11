@@ -26,6 +26,7 @@ from .models import Sailing
 from django.db import connection
 from django.shortcuts import render
 from .models import Sailing
+from users.currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
 
 def index(request):
     today = date.today()
@@ -177,7 +178,9 @@ def results(request):
             "balcony": cat_prices.get("balcony"),
             "suite": cat_prices.get("suite"),
         }
+        sailing.currency_code = currency_code
         sailing.currency_symbol = currency_symbols.get(currency_code, f"{currency_code} ")
+
 
     # Preserve query params across pagination links
     query_params = request.GET.copy()
@@ -256,6 +259,7 @@ def compare(request):
                 cat_fares[cat] = fare
 
         sym = currency_symbols.get(currency_code, f"{currency_code} ")
+        sailing.currency_code = currency_code
         sailing.currency_symbol = sym
         sailing.cabin_prices = {
             "inside": cat_fares["inside"].current_price if "inside" in cat_fares else None,
@@ -344,53 +348,73 @@ def sailing_detail(request, sailing_id):
     inside_fare = fares_by_category.get("inside")
 
     # 2. Fetch historical price observations in a single query
+
+    target_currency = get_user_currency(request)
+    currency_symbol = CURRENCY_SYMBOLS.get(target_currency, f"{target_currency} ")
+
     chart_labels = []
     featured_series = []
     inside_series = []
     record_high = None
+    featured_current_price = None
     drop_pct = 0
     savings_amount = 0
 
     if featured_fare:
-        target_fare_ids = [featured_fare.id]
-        if inside_fare and inside_fare.id != featured_fare.id:
-            target_fare_ids.append(inside_fare.id)
+        source_currency = featured_fare.currency or "GBP"
+        featured_current_price = float(
+            convert_price(featured_fare.current_price, from_currency=source_currency, to_currency=target_currency)
+        )
 
         with connection.cursor() as cur:
             cur.execute(
                 """
-                SELECT fare_id, DATE(recorded_at) AS obs_date, MIN(price) AS min_price
+                SELECT DATE(recorded_at) AS obs_date, MIN(price) AS min_price
                 FROM trips_fare_observation
-                WHERE fare_id = ANY(%s)
-                GROUP BY fare_id, DATE(recorded_at)
+                WHERE fare_id = %s
+                GROUP BY DATE(recorded_at)
                 ORDER BY obs_date ASC;
                 """,
-                [target_fare_ids],
+                [featured_fare.id],
             )
-            obs_rows = cur.fetchall()
-
-        featured_rows = [(row[1], float(row[2])) for row in obs_rows if row[0] == featured_fare.id]
-        inside_map = {
-            row[1].strftime("%b %d, %Y"): float(row[2])
-            for row in obs_rows
-            if inside_fare and row[0] == inside_fare.id
-        }
+            featured_rows = cur.fetchall()
 
         if featured_rows:
-            chart_labels = [d.strftime("%b %d, %Y") for d, _ in featured_rows]
-            featured_series = [price for _, price in featured_rows]
+            chart_labels = [row[0].strftime("%b %d, %Y") for row in featured_rows]
+            featured_series = [
+                float(convert_price(row[1], from_currency=source_currency, to_currency=target_currency))
+                for row in featured_rows
+            ]
             record_high = max(featured_series)
         else:
             chart_labels = [sailing.departure_date.strftime("%b %d, %Y")]
-            featured_series = [float(featured_fare.current_price)]
-            record_high = float(featured_fare.current_price)
+            featured_series = [featured_current_price]
+            record_high = featured_current_price
 
-        current_val = float(featured_fare.current_price)
-        if record_high and record_high > current_val:
-            savings_amount = round(record_high - current_val, 2)
+        if record_high and record_high > featured_current_price:
+            savings_amount = round(record_high - featured_current_price, 2)
             drop_pct = round((savings_amount / record_high) * 100, 1)
 
+        inside_fare = fares_by_category.get("inside")
         if inside_fare and inside_fare.id != featured_fare.id:
+            inside_source = inside_fare.currency or "GBP"
+            with connection.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT DATE(recorded_at) AS obs_date, MIN(price) AS min_price
+                    FROM trips_fare_observation
+                    WHERE fare_id = %s
+                    GROUP BY DATE(recorded_at)
+                    ORDER BY obs_date ASC;
+                    """,
+                    [inside_fare.id],
+                )
+                inside_map = {
+                    row[0].strftime("%b %d, %Y"): float(
+                        convert_price(row[1], from_currency=inside_source, to_currency=target_currency)
+                    )
+                    for row in cur.fetchall()
+                }
             inside_series = [inside_map.get(lbl) for lbl in chart_labels]
 
     # 3. Build Day-by-Day Itinerary via sailing.days (related_name="days")
@@ -414,17 +438,19 @@ def sailing_detail(request, sailing_id):
         "starting_fare": starting_fare,
         "ordered_fares": ordered_fares,
         "featured_fare": featured_fare,
+        "featured_current_price": featured_current_price,
         "record_high": record_high,
         "drop_pct": drop_pct,
         "savings_amount": savings_amount,
         "itinerary_days": itinerary_days,
-        "ports_count": len(sailing.ports.all()),
+        "ports_count": sailing.ports.count(),
         "currency_symbol": currency_symbol,
         "chart_labels_json": json.dumps(chart_labels),
         "featured_series_json": json.dumps(featured_series),
         "inside_series_json": json.dumps(inside_series),
     }
     return render(request, "tracker/sailing_detail.html", context)
+
 
 
 

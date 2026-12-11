@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize currency_tags %}
 
 {% block title %}Compare Voyages Side-by-Side – Bussola{% endblock %}
 
@@ -76,7 +76,7 @@
             <th class="px-4 py-3">Interior Cabin (pp)</th>
             {% for v in voyages %}
             <td class="px-4 py-3 h5 font-weight-bold text-ocean-700 mb-0">
-              {% if v.cabin_prices.inside %}{{ v.currency_symbol }}{{ v.cabin_prices.inside|floatformat:0|intcomma }}{% else %}&mdash;{% endif %}
+              {% if v.cabin_prices.inside %}{% display_price v.cabin_prices.inside v.currency_code %}{% else %}&mdash;{% endif %}
             </td>
             {% endfor %}
           </tr>
@@ -84,7 +84,7 @@
             <th class="px-4 py-3">Ocean View Cabin (pp)</th>
             {% for v in voyages %}
             <td class="px-4 py-3 font-weight-bold text-ocean-800">
-              {% if v.cabin_prices.outside %}{{ v.currency_symbol }}{{ v.cabin_prices.outside|floatformat:0|intcomma }}{% else %}&mdash;{% endif %}
+              {% if v.cabin_prices.outside %}{% display_price v.cabin_prices.outside v.currency_code %}{% else %}&mdash;{% endif %}
             </td>
             {% endfor %}
           </tr>
@@ -92,7 +92,7 @@
             <th class="px-4 py-3">Balcony Cabin (pp)</th>
             {% for v in voyages %}
             <td class="px-4 py-3 h5 font-weight-bold text-coral-500 mb-0">
-              {% if v.cabin_prices.balcony %}{{ v.currency_symbol }}{{ v.cabin_prices.balcony|floatformat:0|intcomma }}{% else %}&mdash;{% endif %}
+              {% if v.cabin_prices.balcony %}{% display_price v.cabin_prices.balcony v.currency_code %}{% else %}&mdash;{% endif %}
             </td>
             {% endfor %}
           </tr>
@@ -100,7 +100,7 @@
             <th class="px-4 py-3">Suite Cabin (pp)</th>
             {% for v in voyages %}
             <td class="px-4 py-3 font-weight-bold text-ocean-800">
-              {% if v.cabin_prices.suite %}{{ v.currency_symbol }}{{ v.cabin_prices.suite|floatformat:0|intcomma }}{% else %}&mdash;{% endif %}
+              {% if v.cabin_prices.suite %}{% display_price v.cabin_prices.suite v.currency_code %}{% else %}&mdash;{% endif %}
             </td>
             {% endfor %}
           </tr>
@@ -109,7 +109,7 @@
             {% for v in voyages %}
             <td class="px-4 py-3 text-muted">
               {% if v.record_high %}
-                <del>{{ v.currency_symbol }}{{ v.record_high|floatformat:0|intcomma }}</del>
+                <del>{% display_price v.record_high v.currency_code %}</del>
               {% else %}
                 &mdash;
               {% endif %}
@@ -127,7 +127,7 @@
             {% for v in voyages %}
             <td class="px-4 py-3">
               <a href="{% url 'tracker:detail' v.id %}" class="btn btn-ocean btn-sm rounded-pill px-4 mr-1 mb-1">Full Details</a>
-              <a href="{% url 'users:alerts' %}" class="btn btn-outline-ocean btn-sm rounded-pill px-3 mb-1">Track Fare</a>
+              <a href="{% url 'users:alerts' %}?sailing={{ v.id }}" class="btn btn-outline-ocean btn-sm rounded-pill px-3 mb-1">Track Fare</a>
             </td>
             {% endfor %}
           </tr>

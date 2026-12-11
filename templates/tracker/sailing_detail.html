@@ -1,6 +1,5 @@
 {% extends 'base.html' %}
-{% load static humanize %}
-
+{% load static humanize currency_tags %}
 {% block title %}{{ sailing.ship.name }} – Cruise Details | Bussola{% endblock %}
 
 
@@ -84,7 +83,7 @@
             </small>
           </div>
           <span class="badge badge-pill bg-ocean-100 text-ocean-700 px-3 py-2">
-            {{ featured_fare.get_cabin_category_display }} Cabin ({{ featured_fare.currency }}/pp)
+            {{ featured_fare.get_cabin_category_display }} Cabin ({{ user_currency }}/pp)
           </span>
         </div>
         <div style="height: 270px;">
@@ -94,7 +93,7 @@
         <div class="alert bg-ocean-50 border-ocean-200 text-ocean-800 small mt-3 mb-0 rounded-xl">
           <i class="fas fa-info-circle text-ocean-600 mr-1"></i>
           <strong>Good time to book:</strong> Today's {{ featured_fare.get_cabin_category_display }} fare
-          ({{ currency_symbol }}{{ featured_fare.current_price|floatformat:0|intcomma }}) is
+          ({% display_price featured_fare.current_price featured_fare.currency %}) is
           <strong>{{ currency_symbol }}{{ savings_amount|floatformat:0|intcomma }} below</strong> its record high of
           {{ currency_symbol }}{{ record_high|floatformat:0|intcomma }}.
         </div>
@@ -143,7 +142,7 @@
           <small class="text-uppercase font-weight-bold" style="opacity: 0.9;">Starting Fare</small>
           {% if starting_fare %}
           <div class="display-4 font-weight-bold mb-0">
-            {{ currency_symbol }}{{ starting_fare.current_price|floatformat:0|intcomma }} <span class="h6 font-weight-normal">/pp</span>
+            {% display_price starting_fare.current_price starting_fare.currency %} <span class="h6 font-weight-normal">/pp</span>
           </div>
           <small style="opacity: 0.85;">
             {{ starting_fare.get_cabin_category_display }} cabin &middot;
@@ -173,7 +172,8 @@
                   <span class="badge bg-sun-400 text-ocean-900 ml-1">Best Value</span>
                 {% endif %}
               </span>
-              <strong class="text-ocean-800 h6 mb-0">{{ currency_symbol }}{{ fare.current_price|floatformat:0|intcomma }}</strong>
+              <strong class="text-ocean-800 h6 mb-0">{% display_price fare.current_price fare.currency %}</strong>
+
             </li>
             {% empty %}
             <li class="list-group-item px-0 text-ocean-500">No cabin pricing available.</li>
@@ -221,9 +221,10 @@
             <select name="fare_id" id="modalFareSelect" class="custom-select" required>
               {% for fare in sailing.fares.all %}
                 {% if fare.current_price %}
-                  <option value="{{ fare.id }}" data-price="{{ fare.current_price }}">
-                    {{ fare.get_cabin_category_display }} – {{ fare.grade_name }} ({{ currency_symbol }}{{ fare.current_price|floatformat:0|intcomma }}/pp)
+                  <option value="{{ fare.id }}" data-price="{% raw_converted_price fare.current_price fare.currency %}">
+                    {{ fare.get_cabin_category_display }} – {{ fare.grade_name }} ({% display_price fare.current_price fare.currency %}/pp)
                   </option>
+
                 {% endif %}
               {% endfor %}
             </select>
@@ -237,7 +238,7 @@
             <div class="form-group col-md-6">
               <label class="small font-weight-bold text-ocean-700">Estimated Total</label>
               <div class="form-control bg-ocean-50 font-weight-bold text-ocean-900" id="modalTotalDisplay">
-                {% if starting_fare %}{{ currency_symbol }}{{ starting_fare.current_price|floatformat:0|intcomma }}{% else %}&mdash;{% endif %}
+                {% if starting_fare %}{% display_price starting_fare.current_price starting_fare.currency %}{% else %}&mdash;{% endif %}
               </div>
             </div>
           </div>
@@ -261,6 +262,8 @@
     </div>
   </div>
 </div>
+
+
 
 
 {% endblock %}
@@ -292,7 +295,7 @@
   const featuredData = {{ featured_series_json|safe }};
   const insideData = {{ inside_series_json|safe }};
   const currencySymbol = "{{ currency_symbol }}";
-  const currentPrice = {{ featured_fare.current_price|floatformat:2 }};
+  const currentPrice = {{ featured_current_price|floatformat:2 }};
   const recordHigh = {{ record_high|default:featured_fare.current_price|floatformat:2 }};
 
   const canvasEl = document.getElementById('priceTrendChart');

@@ -4,14 +4,19 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from tracker.models import Fare, Sailing
 from trips.models import FareObservation
+from users.currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
 
 
 def index(request):
     return render(request, "trips/trip.html")
 
 
+
+
 def sailing_price_history_json(request, external_id):
     sailing = get_object_or_404(Sailing, external_id=external_id)
+    target_currency = get_user_currency(request)
+    currency_symbol = CURRENCY_SYMBOLS.get(target_currency, f"{target_currency} ")
 
     observations = (
         FareObservation.objects.select_related("fare")
@@ -21,20 +26,28 @@ def sailing_price_history_json(request, external_id):
 
     series = {}
     for obs in observations:
+        source_currency = obs.fare.currency or "GBP"
+        converted_price = convert_price(obs.price, from_currency=source_currency, to_currency=target_currency)
+        converted_ppn = convert_price(obs.price_per_night, from_currency=source_currency, to_currency=target_currency)
+
         label = f"{obs.fare.cabin_category.title()} - {obs.fare.grade_name}"
         series.setdefault(label, []).append({
             "recorded_at": obs.recorded_at.isoformat(),
-            "price": float(obs.price),
-            "price_per_night": float(obs.price_per_night),
-            "currency": obs.fare.currency,
+            "price": float(converted_price),
+            "price_per_night": float(converted_ppn),
+            "currency": target_currency,
+            "currency_symbol": currency_symbol,
         })
 
     return JsonResponse({
         "external_id": sailing.external_id,
         "itinerary": sailing.itinerary_name,
         "departure_date": sailing.departure_date.isoformat(),
+        "currency": target_currency,
+        "currency_symbol": currency_symbol,
         "series": series,
     })
+
 
 
 def price_drop(request):

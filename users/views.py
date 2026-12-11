@@ -30,6 +30,8 @@ from .models import Booking, PriceAlert, UserCruisePreference
 from django.utils.http import url_has_allowed_host_and_scheme
 from decimal import Decimal
 from django.core.mail import send_mail
+from .currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
+from .yahoo_currency import get_yahoo_currencies, validate_yahoo_currency_code
 
 
 
@@ -183,8 +185,12 @@ def dashboard(request):
         prefs.must_pass_ports = request.POST.get("must_pass_ports", "").strip()
 
         currency = request.POST.get("currency", "GBP").upper().strip()
-        if currency in VALID_CURRENCY_CODES:
+        # if currency in VALID_CURRENCY_CODES:
+        #     prefs.currency = currency
+        
+        if validate_yahoo_currency_code(currency):
             prefs.currency = currency
+
 
         prefs.target_min = _parse_decimal(request.POST.get("target_min"))
         prefs.target_max = _parse_decimal(request.POST.get("target_max"))
@@ -264,8 +270,8 @@ def dashboard(request):
 
     context = {
         "prefs": prefs,
-        "currencies": YAHOO_CURRENCIES,
-        "currency_symbol": VALID_CURRENCY_CODES.get(prefs.currency, "£"),
+        "currencies": get_yahoo_currencies(),
+        "currency_symbol": CURRENCY_SYMBOLS.get(prefs.currency, f"{prefs.currency} "),
         "cruise_lines": CruiseLine.objects.order_by("name"),
         "bookings": bookings,
         "active_alerts": active_alerts,
@@ -441,12 +447,15 @@ def logout_view(request):
 
 
 
+from .currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
+
 @login_required
 def alerts(request):
+    user_currency = get_user_currency(request)
+
     if request.method == "POST":
         action = request.POST.get("action", "create")
 
-        # 1. Remove an existing alert
         if action == "delete":
             alert_id = request.POST.get("alert_id")
             alert_obj = get_object_or_404(PriceAlert, id=alert_id, user=request.user)
@@ -454,20 +463,21 @@ def alerts(request):
             messages.success(request, "Price alert removed.")
             return redirect("users:alerts")
 
-        # 2. Update target threshold on an existing alert
         if action == "update":
             alert_id = request.POST.get("alert_id")
             alert_obj = get_object_or_404(PriceAlert, id=alert_id, user=request.user)
             new_target = _parse_decimal(request.POST.get("target_price"))
             if new_target and new_target > 0:
-                alert_obj.target_price = new_target
+                # Convert user-entered amount back to the alert's stored currency
+                alert_obj.target_price = convert_price(
+                    new_target, from_currency=user_currency, to_currency=alert_obj.currency
+                )
                 alert_obj.save(update_fields=["target_price"])
                 messages.success(request, "Target price updated.")
             else:
                 messages.error(request, "Please enter a valid target price.")
             return redirect("users:alerts")
 
-        # 3. Create (or update) a price alert from the modal
         sailing_id = request.POST.get("sailing_id", "").strip()
         cabin_type = request.POST.get("cabin_type", "").strip().lower()
         target_price = _parse_decimal(request.POST.get("target_price"))
@@ -478,7 +488,6 @@ def alerts(request):
 
         sailing = get_object_or_404(Sailing, id=int(sailing_id))
 
-        # Match the lowest-priced Fare for the chosen cabin category (None = Any Cabin)
         selected_fare = None
         if cabin_type and cabin_type != "any":
             selected_fare = (
@@ -492,22 +501,25 @@ def alerts(request):
             )
 
         sample_fare = selected_fare or sailing.fares.first()
-        currency = sample_fare.currency if sample_fare else "GBP"
+        fare_currency = sample_fare.currency if sample_fare else "GBP"
+
+        stored_target = convert_price(
+            target_price, from_currency=user_currency, to_currency=fare_currency
+        )
 
         PriceAlert.objects.update_or_create(
             user=request.user,
             sailing=sailing,
             fare=selected_fare,
             defaults={
-                "target_price": target_price,
-                "currency": currency,
+                "target_price": stored_target,
+                "currency": fare_currency,
                 "is_active": True,
             },
         )
         messages.success(request, f"Price alert saved for {sailing.ship.name}!")
         return redirect("users:alerts")
 
-    # GET: Load all active alerts for the logged-in user
     user_alerts = list(
         PriceAlert.objects.filter(user=request.user, is_active=True)
         .select_related("sailing", "sailing__ship", "sailing__cruise_line", "fare")
@@ -515,8 +527,6 @@ def alerts(request):
     )
 
     for alert in user_alerts:
-        alert.currency_symbol = VALID_CURRENCY_CODES.get(alert.currency, "£")
-
         if alert.fare and alert.fare.current_price is not None:
             alert.current_price = alert.fare.current_price
             alert.cabin_display = f"{alert.fare.get_cabin_category_display()} ({alert.fare.grade_name})"
@@ -532,11 +542,13 @@ def alerts(request):
         alert.is_triggered = (
             alert.current_price is not None and alert.current_price <= alert.target_price
         )
+        # Pre-calculate converted target value for the inline update <input>
+        alert.converted_target_price = convert_price(
+            alert.target_price, from_currency=alert.currency, to_currency=user_currency
+        )
 
-    # Sort triggered alerts first, then newest
     user_alerts.sort(key=lambda a: (not a.is_triggered, -a.id))
 
-    # Sailings dropdown for the Add Alert modal (pre-select if ?sailing=<id> is passed)
     sailings_list = (
         Sailing.objects.select_related("ship", "cruise_line")
         .order_by("departure_date", "ship__name")[:200]
@@ -549,6 +561,7 @@ def alerts(request):
         "preselected_sailing_id": int(preselected_sailing_id) if preselected_sailing_id.isdigit() else None,
     }
     return render(request, "users/alerts.html", context)
+
 
 
 
