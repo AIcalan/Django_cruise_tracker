@@ -20,9 +20,11 @@ API_BASE = "https://cruisepricecheck.com/api/v1"
 
 # # Ingest all 4 supported cruise lines in one loop
 # for line in celebrity royal ncl msc; do
-#     python manage.py ingest_cruise_v2 --line "\$line" --max-pages 1
+#      python manage.py ingest_cruise_v2 --line "$line" --max-pages 1
 # done
-# ```
+
+
+
 
 class Command(BaseCommand):
     help = "Fetch cruise ships, refurbishments, fares, and itineraries from Cruise Price Check API and upsert into PostgreSQL"

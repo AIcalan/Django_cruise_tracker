@@ -14,7 +14,6 @@ from django.views.decorators.csrf import csrf_exempt
 from users.decorators import pro_required
 from tracker.models import Fare
 from .models import Booking, PriceAlert
-from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Min, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -24,13 +23,16 @@ from dotenv import load_dotenv
 import os
 from pathlib import Path
 from decimal import Decimal, InvalidOperation
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.db.models import Min, Q
 from django.shortcuts import redirect, render
 from tracker.models import CruiseLine, Sailing
 from .models import Booking, PriceAlert, UserCruisePreference
 from django.utils.http import url_has_allowed_host_and_scheme
+from decimal import Decimal
+from django.core.mail import send_mail
+
+
+
 load_dotenv()
 # updated on 20206-11-18 -end
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -61,14 +63,6 @@ YAHOO_CURRENCIES = [
 VALID_CURRENCY_CODES = {c["code"]: c["symbol"] for c in YAHOO_CURRENCIES}
 
 
-from decimal import Decimal
-from django.conf import settings
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.core.mail import send_mail
-from django.shortcuts import get_object_or_404, redirect, render
-from tracker.models import Fare
-from .models import Booking
 
 CRUISE_LINE_EMAILS = {
     "royal": EMAIL_HOST_USER,
