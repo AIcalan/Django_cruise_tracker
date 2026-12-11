@@ -14,19 +14,15 @@ from django.shortcuts import get_object_or_404, render
 from .models import Sailing, Fare, ItineraryDay
 from datetime import date
 from django.db.models import Count
-from django.shortcuts import render
 from .models import CruiseLine, Port, Sailing
-
 from django.core.paginator import Paginator
 from django.db.models import Min, Q
-from django.shortcuts import render
 from .models import CruiseLine, Sailing
-from django.shortcuts import render
-from .models import Sailing
 from django.db import connection
-from django.shortcuts import render
-from .models import Sailing
 from users.currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
+from decimal import Decimal
+
+
 
 def index(request):
     today = date.today()
@@ -450,6 +446,7 @@ def sailing_detail(request, sailing_id):
         "inside_series_json": json.dumps(inside_series),
     }
     return render(request, "tracker/sailing_detail.html", context)
+
 
 
 

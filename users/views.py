@@ -34,6 +34,13 @@ from .currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
 from .yahoo_currency import get_yahoo_currencies, validate_yahoo_currency_code
 
 
+from decimal import Decimal, ROUND_HALF_UP
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import redirect
+from django.urls import reverse
+from users.currency_utils import convert_price, get_user_currency
+
 
 load_dotenv()
 # updated on 20206-11-18 -end
@@ -293,34 +300,57 @@ def preferences(request):
     return render(request, 'users/preferences.html')
 
 
+# Currencies where Stripe expects whole numbers (no * 100 cents multiplier)
+ZERO_DECIMAL_CURRENCIES = {"jpy", "krw", "vnd"}
+
 @login_required
 def create_checkout_session(request):
     try:
+        # 1. Get user's preferred currency & convert base $9.99 USD price
+        target_currency = get_user_currency(request)  # e.g., "GBP", "HKD", "USD"
+        stripe_currency = target_currency.lower()
+
+        base_monthly_usd = Decimal("9.99")
+        converted_price = convert_price(
+            base_monthly_usd, from_currency="USD", to_currency=target_currency
+        )
+
+        # Convert to Stripe's smallest currency unit (e.g., 9.99 -> 999)
+        if stripe_currency in ZERO_DECIMAL_CURRENCIES:
+            unit_amount = int(converted_price.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        else:
+            unit_amount = int((converted_price * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+        # 2. Build dynamic URLs matching the exact host the user is currently on
+        success_url = (
+            request.build_absolute_uri(reverse("users:payment-success"))
+            + "?session_id={CHECKOUT_SESSION_ID}"
+        )
+        cancel_url = request.build_absolute_uri(reverse("users:payment-cancel"))
+
         checkout_session = stripe.checkout.Session.create(
             client_reference_id=str(request.user.id),
-            customer_email=request.user.email,  # Pre-fills email on Stripe Checkout
+            customer_email=request.user.email,
             line_items=[
                 {
                     "price_data": {
-                        "currency": "usd",
-                        "unit_amount": 990,
+                        "currency": stripe_currency,
+                        "unit_amount": unit_amount,
                         "product_data": {
-                            "name": "Pro Plan",
+                            "name": "Bussola Pro Plan (Monthly)",
                         },
-                        # If switching to recurring subscriptions, uncomment below and change mode="subscription":
-                        # "recurring": {"interval": "month"},
                     },
                     "quantity": 1,
                 },
             ],
-            mode="payment",  # Use "subscription" for recurring billing
-            success_url="http://localhost:8000/users/success/?session_id={CHECKOUT_SESSION_ID}",
-            #success_url="http://localhost:8000/users/success/",
-            cancel_url="http://localhost:8000/users/cancel/",
+            mode="payment",
+            success_url=success_url,
+            cancel_url=cancel_url,
         )
         return redirect(checkout_session.url, code=303)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=400)
+
 
 
 @csrf_exempt
@@ -592,8 +622,6 @@ def signup(request):
 
 
 
-def upgrade(request):
-    return render(request, 'users/upgrade.html')
 
 def stripe_checkout(request):
     return redirect('users:dashboard')
@@ -686,4 +714,22 @@ def cancel_price_alert(request, alert_id):
 def pro_itinerary_analytics(request):
     # Only users with plan == 'PRO' will reach this code
     return render(request, "tracker/pro_analytics.html")
+
+
+
+def pricing_view(request):  # Use your existing view name
+    target_currency = get_user_currency(request)
+    currency_symbol = CURRENCY_SYMBOLS.get(target_currency, f"{target_currency} ")
+
+    # Convert base $9.99 USD monthly price to user's preferred currency
+    base_monthly_usd = Decimal("9.99")
+    pro_monthly_price = convert_price(
+        base_monthly_usd, from_currency="USD", to_currency=target_currency
+    )
+
+    return render(request, "users/upgrade.html", {  # Match your template path
+        "target_currency": target_currency,
+        "currency_symbol": currency_symbol,
+        "pro_monthly_price": pro_monthly_price,
+    })
 

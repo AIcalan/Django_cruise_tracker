@@ -28,9 +28,12 @@
           <li class="nav-item {% if request.resolver_match.url_name == 'alerts' %}active{% endif %}">
             <a class="nav-link" href="{% url 'users:alerts' %}"><i class="fas fa-bell mr-1"></i>Alerts</a>
           </li>
+          <!-- Hide "Upgrade Pro" if the user is already a Pro member -->
+          {% if not user.is_authenticated or not user.is_pro %}
           <li class="nav-item {% if request.resolver_match.url_name == 'upgrade' %}active{% endif %}">
             <a class="nav-link font-weight-bold text-warning" href="{% url 'users:upgrade' %}"><i class="fas fa-crown mr-1"></i>Upgrade Pro</a>
           </li>
+          {% endif %}
                    <li class="nav-item {% if request.resolver_match.url_name == 'about' %}active{% endif %}">
             <a class="nav-link" href="{% url 'tracker:about' %}"><i class="fas fa-info-circle mr-1"></i>About Us</a>
           </li>
