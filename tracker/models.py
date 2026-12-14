@@ -32,6 +32,8 @@ class Ship(models.Model):
     space_ratio = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     last_refurbished = models.CharField(max_length=20, blank=True, null=True)
     researched_at = models.DateTimeField(null=True, blank=True)
+    photo_ship = models.ImageField(upload_to="photos/%Y/%m/%d")
+    
 
     def __str__(self):
         return f"{self.name} ({self.cruise_line.name})"

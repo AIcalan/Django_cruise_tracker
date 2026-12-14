@@ -23,7 +23,7 @@
     <div class="col-lg-8 mb-4">
       <!-- Ship Hero Card -->
       <div class="position-relative rounded-2xl overflow-hidden shadow mb-4" style="height: 360px;">
-        <img src="{% static 'photos/sunset-ship.jpg' %}" alt="{{ sailing.ship.name }}" class="w-100 h-100" style="object-fit: cover;">
+        <img src={{ sailing.ship.photo_ship.url }} alt="ship_id" />
         {% if drop_pct > 0 %}
         <span class="drop-badge position-absolute shadow" style="top: 16px; left: 16px;">-{{ drop_pct }}% FROM RECORD HIGH</span>
         {% endif %}

@@ -6,12 +6,14 @@
 {% block content %}
 <!-- Hero Section with Happy Cruise Holiday Video Background -->
 <section class="hero-section" style="background: #00233b url('{% static 'photos/iceberg-sunset.jpg' %}') center/cover no-repeat;">
+<!-- autoplay the mp4 video as background on top of the index page -->
   <div class="hero-video-container">
-    <video autoplay muted loop playsinline poster="{% static 'photos/iceberg-sunset.jpg' %}">
-      <source src="{% static 'photos/hero-bg-3.mp4' %}" type="video/mp4">
-      Your browser does not support HTML5 video.
+    <video width="1200" height="900" autoplay muted loop playsinline poster="{% static "img/cruise01.webp" %}" id="bg-video">
+    <source src="{% static "img/trip-h264.mp4" %}" type="video/mp4">
+    Your browser does not support the video tag.
     </video>
   </div>
+
   <div class="hero-overlay"></div>
 
   <div class="container hero-content text-center">
