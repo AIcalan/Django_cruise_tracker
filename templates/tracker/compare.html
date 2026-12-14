@@ -33,6 +33,7 @@
             </th>
             {% for v in voyages %}
             <td class="p-4 align-top" style="min-width: 240px;">
+              <img src={{ v.ship.photo_ship.url }} alt="ship_id" />
               <span class="badge bg-ocean-100 text-ocean-700 mb-2">{{ v.cruise_line.name }}</span>
               <h5 class="font-weight-bold text-ocean-900 mb-1">{{ v.ship.name }}</h5>
               <p class="small text-ocean-600 mb-2">{{ v.itinerary_name|default:v.destination_raw }}</p>
