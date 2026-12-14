@@ -127,3 +127,21 @@ class PriceAlert(models.Model):
         target = self.fare.grade_name if self.fare else "Any Cabin"
         return f"{self.user} -> {self.sailing} ({target} <= {self.target_price} {self.currency})"
 
+class PreferenceAlertLog(models.Model):
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="preference_alert_logs",
+    )
+    sailing = models.ForeignKey(
+        "tracker.Sailing",
+        on_delete=models.CASCADE,
+    )
+    notified_price = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="GBP")
+    sent_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("user", "sailing")
+
+

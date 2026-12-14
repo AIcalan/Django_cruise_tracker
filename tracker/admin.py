@@ -75,8 +75,9 @@ class ItineraryDayInline(admin.TabularInline):
 
 # --- ModelAdmins ---
 class CruiseLineAdmin(admin.ModelAdmin):
-    list_display = ("slug", "name")
-    list_display_links = ("slug", "name")
+    list_display = ("name", "slug", "booking_email")
+    list_display_links = ("name", "slug")
+    list_editable = ("booking_email",)
     search_fields = ("slug", "name")
 
 

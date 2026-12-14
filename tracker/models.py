@@ -9,6 +9,11 @@ from django.db import models
 class CruiseLine(models.Model):
     slug = models.SlugField(primary_key=True, max_length=50)  # e.g., 'celebrity', 'royal', 'ncl', 'msc'
     name = models.CharField(max_length=100)
+    booking_email = models.EmailField(
+        blank=True,
+        null=True,
+        help_text="Email address that receives new cruise booking notifications.",
+    )
 
     def __str__(self):
         return self.name

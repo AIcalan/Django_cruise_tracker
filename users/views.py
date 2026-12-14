@@ -73,14 +73,6 @@ VALID_CURRENCY_CODES = {c["code"]: c["symbol"] for c in YAHOO_CURRENCIES}
 
 
 
-CRUISE_LINE_EMAILS = {
-    "royal": EMAIL_HOST_USER,
-    "celebrity": EMAIL_HOST_USER,
-    "ncl": EMAIL_HOST_USER,
-    "msc": EMAIL_HOST_USER,
-}
-
-
 @login_required
 def create_booking(request, fare_id=None):
     target_fare_id = fare_id or request.POST.get("fare_id") or request.GET.get("fare_id")
@@ -119,12 +111,15 @@ def create_booking(request, fare_id=None):
             notes=notes,
         )
 
-        # Send booking details email to the cruise line
+                # Send booking details email to the cruise line
         sailing = fare.sailing
-        cruise_line_email = CRUISE_LINE_EMAILS.get(
-            sailing.cruise_line.slug.lower(),
-            getattr(settings, "DEFAULT_FROM_EMAIL", "bookings@https://example.com"),
+        default_sender = (
+            #getattr(settings, "DEFAULT_FROM_EMAIL", None) or
+            getattr(settings, "EMAIL_HOST_USER", None)
+            #or "noreply@example.com"
         )
+        cruise_line_email = sailing.cruise_line.booking_email or default_sender
+
         subject = (
             f"New Cruise Booking [{booking.booking_reference}] – "
             f"{sailing.ship.name} ({sailing.departure_date:%Y-%m-%d})"
@@ -145,14 +140,13 @@ def create_booking(request, fare_id=None):
         )
 
         try:
-            # TO USE GOOGLE EMAIL
-            # send_mail(
-            #     subject=subject,
-            #     message=body,
-            #     from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@https://example.com"),
-            #     recipient_list=[cruise_line_email],
-            #     fail_silently=False,
-            # )
+            send_mail(
+                subject=subject,
+                message=body,
+                from_email=default_sender,
+                recipient_list=[cruise_line_email],
+                fail_silently=False,
+            )
             messages.success(
                 request,
                 f"Booking {booking.booking_reference} confirmed! Details sent to {sailing.cruise_line.name}.",
@@ -162,6 +156,7 @@ def create_booking(request, fare_id=None):
                 request,
                 f"Booking {booking.booking_reference} saved to your history, but email delivery failed (check SMTP settings).",
             )
+
 
         return redirect("users:dashboard")
 
