@@ -33,11 +33,19 @@
             </th>
             {% for v in voyages %}
             <td class="p-4 align-top" style="min-width: 240px;">
-              <img src={{ v.ship.photo_ship.url }} alt="ship_id" />
+           {% if v.ship.photo_ship %}
+  <img src="{{ v.ship.photo_ship.url }}" alt="{{ v.ship.name }}" class="img-fluid rounded mb-2 d-block" style="max-height: 140px; object-fit: cover;" />
+{% else %}
+  <div class="mb-2">
+    <i class="fas fa-ship fa-3x text-ocean-300"></i>
+  </div>
+{% endif %}
+
+
               <span class="badge bg-ocean-100 text-ocean-700 mb-2">{{ v.cruise_line.name }}</span>
               <h5 class="font-weight-bold text-ocean-900 mb-1">{{ v.ship.name }}</h5>
               <p class="small text-ocean-600 mb-2">{{ v.itinerary_name|default:v.destination_raw }}</p>
-              {% if v.drop_pct > 0 %}
+              {% if v.drop_pct and v.drop_pct > 0 %}
                 <span class="drop-badge">-{{ v.drop_pct }}% vs Peak</span>
               {% endif %}
             </td>

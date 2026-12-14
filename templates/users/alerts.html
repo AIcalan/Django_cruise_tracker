@@ -33,7 +33,12 @@
       <div class="card-body p-4">
         <div class="row align-items-center">
           <div class="col-md-2 mb-3 mb-md-0">
-            <img src="{% static 'photos/cabin.jpg' %}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+           {% if alert.sailing.ship.photo_ship %}
+  <img src="{{ alert.sailing.ship.photo_ship.url }}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+{% else %}
+  <img src="{% static 'img/celebrity_apex.jpg' %}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+{% endif %}
+
           </div>
           <div class="col-md-7 mb-3 mb-md-0">
             <span class="drop-badge mb-2"><i class="fas fa-bolt mr-1"></i> TARGET PRICE REACHED!</span>
@@ -70,7 +75,11 @@
       <div class="card-body p-4">
         <div class="row align-items-center">
           <div class="col-md-2 mb-3 mb-md-0">
-            <img src="{% static 'photos/sunset-ship.jpg' %}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+           {% if alert.sailing.ship.photo_ship %}
+  <img src="{{ alert.sailing.ship.photo_ship.url }}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+{% else %}
+  <img src="{% static 'img/celebrity_apex.jpg' %}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+{% endif %}
           </div>
           <div class="col-md-7 mb-3 mb-md-0">
             <span class="badge badge-success px-3 py-1 rounded-pill mb-2">Active Tracking</span>
