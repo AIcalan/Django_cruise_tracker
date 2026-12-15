@@ -75,6 +75,7 @@ APPS= ['tracker.apps.TrackerConfig',
         'trips.apps.TripsConfig',
         'dbbackup',
         'django_crontab',
+       
        ]
 
 THIRD_PARTY_APPS = ["debug_toolbar","widget_tweaks","taggit",

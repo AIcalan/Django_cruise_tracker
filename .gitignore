@@ -16,12 +16,12 @@ media
 *.jpg
 *.svg
 *.mp4
+*.jpg
+
+*.bin
+*.metadata
 *.puml
-*.webp
 *.tar
-
-
-
 # If your build process includes running collectstatic, then you probably don't need or want to include staticfiles/
 # in your Git repository. Update and uncomment the following line accordingly.
 # <django-project-name>/staticfiles/
