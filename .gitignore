@@ -17,6 +17,7 @@ media
 *.svg
 *.mp4
 *.jpg
+*.webp
 
 *.bin
 *.metadata
