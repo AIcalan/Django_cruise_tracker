@@ -15,14 +15,7 @@
   </div>
 </section>
 
-
 <div class="container py-5" style="max-width: 980px;">
-  <!-- Billing Toggle -->
-  <div class="text-center mb-5">
-    <div class="btn-group btn-group-toggle bg-white p-1 rounded-pill border border-ocean-200 shadow-sm" data-toggle="buttons">
-    </div>
-  </div>
-
   <div class="row align-items-stretch">
     <!-- Free Tier Card -->
     <div class="col-md-6 mb-4">
@@ -31,7 +24,7 @@
           <span class="badge bg-ocean-100 text-ocean-700 px-3 py-1 rounded-pill mb-2">Free Tier</span>
           <h3 class="font-weight-bold text-ocean-900">Ocean Explorer</h3>
           <div class="my-3">
-            <span class="display-4 font-weight-bold text-ocean-900">$0</span>
+            <span class="display-4 font-weight-bold text-ocean-900">{{ currency_symbol }}0</span>
             <span class="text-ocean-500">/ forever</span>
           </div>
           <p class="small text-ocean-600 mb-0">Everything you need to browse cruises and compare up to 3 sailings side-by-side.</p>
@@ -46,13 +39,13 @@
             <li class="text-muted"><i class="fas fa-times-circle mr-2"></i> Instant SMS &amp; WhatsApp fare drop alerts</li>
           </ul>
           <a href="{% url 'users:dashboard' %}" class="btn btn-outline-ocean btn-block rounded-pill py-3 mt-auto">
-            Current Free Plan
+            {% if user.is_authenticated and not user.is_pro %}Current Free Plan{% else %}Back to Dashboard{% endif %}
           </a>
         </div>
       </div>
     </div>
 
-    <!-- Pro Plan Card (Stripe Checkout) -->
+    <!-- Pro Plan Card (Stripe Checkout - Monthly Only) -->
     <div class="col-md-6 mb-4">
       <div class="card pro-plan-card rounded-3xl h-100 bg-white d-flex flex-column overflow-hidden">
         <div class="pro-plan-header p-4 p-md-5">
@@ -62,8 +55,8 @@
           </div>
           <h3 class="font-weight-bold mb-0">Bussola Pro</h3>
           <div class="my-3">
-            <span class="display-4 font-weight-bold" id="proPriceAmount">$9.99</span>
-            <span id="proPricePeriod" style="opacity: 0.85;">/ month</span>
+            <span class="display-4 font-weight-bold">{{ currency_symbol }}{{ pro_monthly_price|floatformat:2 }}</span>
+            <span style="opacity: 0.85;">/ month</span>
           </div>
           <p class="small text-ocean-100 mb-0">Built for savvy cruisers chasing repositioning bargains, balcony upgrades, and suite drops.</p>
         </div>
@@ -78,53 +71,26 @@
             <li><i class="fas fa-check-circle text-coral-500 mr-2"></i> Priority crew concierge support</li>
           </ul>
 
-          {% comment %} <form method="POST" action="{% url 'users:stripe_checkout' %}" class="mt-auto"> {% endcomment %}
-            <form method="POST" action="{% url 'users:create-checkout-session' %}" class="mt-auto">
-            {% csrf_token %}
-            <input type="hidden" name="plan" id="selectedPlanInput" value="pro_monthly">
-            <button type="submit" class="btn btn-coral btn-lg btn-block rounded-pill py-3 font-weight-bold shadow">
-              <i class="fas fa-lock mr-2"></i> Subscribe with Stripe
+          {% if user.is_authenticated and user.is_pro %}
+            <button type="button" class="btn btn-success btn-lg btn-block rounded-pill py-3 font-weight-bold mt-auto" disabled>
+              <i class="fas fa-check-circle mr-2"></i> You Are a Pro Member
             </button>
-            {% comment %} <form action="{% url 'users:create-checkout-session' %}" method="POST">
-            {% csrf_token %}
-            <button type="submit">Pay $20.00</button>
-            </form> {% endcomment %}
-          </form>
+          {% else %}
+            <form method="POST" action="{% url 'users:create-checkout-session' %}" class="mt-auto">
+              {% csrf_token %}
+              <input type="hidden" name="plan" value="pro_monthly">
+              <button type="submit" class="btn btn-coral btn-lg btn-block rounded-pill py-3 font-weight-bold shadow">
+                <i class="fas fa-lock mr-2"></i> Subscribe with Stripe
+              </button>
+            </form>
+          {% endif %}
 
           <div class="text-center mt-3 small text-ocean-500">
-            <i class="fab fa-cc-stripe mr-1"></i> Powered by <strong>Stripe</strong> &middot; Cancel anytime in 1 click
+            <i class="fab fa-cc-stripe mr-1"></i> Powered by <strong>Stripe</strong> ({{ target_currency }}) &middot; Cancel anytime in 1 click
           </div>
         </div>
       </div>
     </div>
   </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-  const monthlyRadio = document.getElementById('monthlyRadio');
-  const annualRadio = document.getElementById('annualRadio');
-  const monthlyLabel = document.getElementById('monthlyLabel');
-  const annualLabel = document.getElementById('annualLabel');
-  const proPriceAmount = document.getElementById('proPriceAmount');
-  const proPricePeriod = document.getElementById('proPricePeriod');
-  const selectedPlanInput = document.getElementById('selectedPlanInput');
-
-  monthlyRadio.addEventListener('change', () => {
-    proPriceAmount.textContent = '$9.99';
-    proPricePeriod.textContent = '/ month';
-    selectedPlanInput.value = 'pro_monthly';
-    monthlyLabel.classList.replace('btn-light', 'btn-ocean');
-    annualLabel.classList.replace('btn-ocean', 'btn-light');
-  });
-
-  annualRadio.addEventListener('change', () => {
-    proPriceAmount.textContent = '$89.99';
-    proPricePeriod.textContent = '/ year ($7.49/mo)';
-    selectedPlanInput.value = 'pro_annual';
-    annualLabel.classList.replace('btn-light', 'btn-ocean');
-    monthlyLabel.classList.replace('btn-ocean', 'btn-light');
-  });
-</script>
 {% endblock %}

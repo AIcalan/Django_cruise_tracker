@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize currency_tags %}
 
 {% block title %}User Dashboard – Bussola{% endblock %}
 
@@ -171,13 +171,13 @@
               {% else %}
                 <span class="badge badge-secondary rounded-pill px-3">{{ booking.get_status_display }}</span>
               {% endif %}
-              <strong class="text-ocean-800">{{ booking.currency_symbol }}{{ booking.price_per_person|floatformat:0|intcomma }} / pp</strong>
+              <strong class="text-ocean-800">{% display_price booking.price_per_person booking.currency %} / pp
+              </strong>
             </div>
             <h6 class="font-weight-bold text-ocean-900 mb-1">
               {{ booking.fare.sailing.ship.name }} &middot; {{ booking.fare.sailing.nights }}-Night {{ booking.fare.sailing.itinerary_name|default:booking.fare.sailing.destination_raw }}
             </h6>
             <div class="small text-ocean-600 mb-2">
-                      <div class="small text-ocean-600 mb-2">
               <i class="far fa-calendar-alt mr-1"></i>
               {{ booking.fare.sailing.departure_date|date:"M j" }} – {{ booking.fare.sailing.return_date|date:"M j, Y" }}
               &middot; {{ booking.fare.get_cabin_category_display }} ({{ booking.fare.grade_name }}) &middot; {{ booking.guests_count }} Guests

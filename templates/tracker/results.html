@@ -1,9 +1,20 @@
 {% extends 'base.html' %}
 {% load static humanize %}
+{% load currency_tags %}
+
+<!-- Example on results.html / compare.html -->
+{% display_price sailing.cabin_prices.inside fare.currency %}
+
+{% comment %} <!-- Example on trips/price_drop.html -->
+{% display_price row.current_price row.currency %} {% endcomment %}
 
 {% block title %}Cruise Search Results – Bussola{% endblock %}
 
 {% block content %}
+
+
+
+
 <form id="filterSortForm" method="GET" action="{% url 'tracker:results' %}">
   <!-- Preserve search parameters from index.html -->
   {% if request.GET.departure %}<input type="hidden" name="departure" value="{{ request.GET.departure }}">{% endif %}
@@ -41,21 +52,22 @@
         <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
           <h6 class="font-weight-bold text-ocean-900 mb-3">Price Range (per person)</h6>
           <div class="custom-control custom-checkbox mb-2">
-            <input type="checkbox" name="price" value="under_500" class="custom-control-input" id="price1" {% if 'under_500' in selected_prices %}checked{% endif %}>
-            <label class="custom-control-label small" for="price1">Under 500</label>
+          <input type="checkbox" name="price" value="under_500" class="custom-control-input" id="price1" {% if 'under_500' in selected_prices %}checked{% endif %}>
+          <label class="custom-control-label small" for="price1">Under {% display_price 500 "GBP" %}</label>
+          </div>
+        <div class="custom-control custom-checkbox mb-2">
+          <input type="checkbox" name="price" value="500_1000" class="custom-control-input" id="price2" {% if '500_1000' in selected_prices %}checked{% endif %}>
+        <label class="custom-control-label small" for="price2">{% display_price 500 "GBP" %} – {% display_price 1000 "GBP" %}</label>
           </div>
           <div class="custom-control custom-checkbox mb-2">
-            <input type="checkbox" name="price" value="500_1000" class="custom-control-input" id="price2" {% if '500_1000' in selected_prices %}checked{% endif %}>
-            <label class="custom-control-label small" for="price2">500 – 1,000</label>
-          </div>
-          <div class="custom-control custom-checkbox mb-2">
-            <input type="checkbox" name="price" value="1000_2000" class="custom-control-input" id="price3" {% if '1000_2000' in selected_prices %}checked{% endif %}>
-            <label class="custom-control-label small" for="price3">1,000 – 2,000</label>
-          </div>
-          <div class="custom-control custom-checkbox">
-            <input type="checkbox" name="price" value="2000_plus" class="custom-control-input" id="price4" {% if '2000_plus' in selected_prices %}checked{% endif %}>
-            <label class="custom-control-label small" for="price4">2,000+</label>
-          </div>
+       <input type="checkbox" name="price" value="1000_2000" class="custom-control-input" id="price3" {% if '1000_2000' in selected_prices %}checked{% endif %}>
+       <label class="custom-control-label small" for="price3">{% display_price 1000 "GBP" %} – {% display_price 2000 "GBP" %}</label>
+        </div>
+      <div class="custom-control custom-checkbox">
+  <input type="checkbox" name="price" value="2000_plus" class="custom-control-input" id="price4" {% if '2000_plus' in selected_prices %}checked{% endif %}>
+  <label class="custom-control-label small" for="price4">{% display_price 2000 "GBP" %}+</label>
+</div>
+
         </div>
 
         <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
@@ -105,7 +117,12 @@
           <div class="row no-gutters">
             <div class="col-md-4 position-relative bg-ocean-800 d-flex align-items-center justify-content-center text-white" style="min-height: 220px; background: linear-gradient(135deg, #004662 0%, #00afd7 100%);">
               <div class="text-center p-3">
-                <img src={{ sailing.ship.photo_ship.url }} alt="ship_id" />
+                {% if sailing.ship.photo_ship %}
+  <img src="{{ sailing.ship.photo_ship.url }}" alt="{{ sailing.ship.name }}" class="img-fluid rounded mb-2" style="max-height: 140px; object-fit: cover;" />
+                {% else %}
+           <i class="fas fa-ship fa-3x text-ocean-100 mb-2"></i>
+                {% endif %}
+
                 <div class="font-weight-bold">{{ sailing.ship.name }}</div>
                 <small class="text-ocean-100">{{ sailing.cruise_line.name }}</small>
               </div>
@@ -121,13 +138,14 @@
                   </h5>
                 </div>
                 <div class="text-right">
-                  {% if sailing.min_price %}
-                    <small class="text-ocean-500 d-block">Lowest from</small>
-                    <span class="h3 font-weight-bold text-ocean-700">{{ sailing.currency_symbol }}{{ sailing.min_price|floatformat:0|intcomma }}</span><small class="text-ocean-500">/pp</small>
+                   {% if sailing.min_price %}
+                 <small class="text-ocean-500 d-block">Lowest from</small>
+                  <span class="h3 font-weight-bold text-ocean-700">{% display_price sailing.min_price sailing.currency_code %}</span><small class="text-ocean-500">/pp</small>
                   {% else %}
-                    <span class="badge bg-ocean-100 text-ocean-700">Call for Pricing</span>
-                  {% endif %}
-                </div>
+                  <span class="badge bg-ocean-100 text-ocean-700">Call for Pricing</span>
+                   {% endif %}
+                    </div>
+
               </div>
 
               <div class="small text-ocean-600 mb-3">
@@ -144,18 +162,19 @@
 
               <div class="mb-3">
                 {% if sailing.cabin_prices.inside %}
-                  <span class="cabin-pill mr-1 mb-1">Interior: <strong>{{ sailing.currency_symbol }}{{ sailing.cabin_prices.inside|floatformat:0|intcomma }}</strong></span>
+                  <span class="cabin-pill mr-1 mb-1">Interior: <strong>{% display_price sailing.cabin_prices.inside sailing.currency_code %}</strong></span>
                 {% endif %}
                 {% if sailing.cabin_prices.outside %}
-                  <span class="cabin-pill mr-1 mb-1">Ocean View: <strong>{{ sailing.currency_symbol }}{{ sailing.cabin_prices.outside|floatformat:0|intcomma }}</strong></span>
+                  <span class="cabin-pill mr-1 mb-1">Ocean View: <strong>{% display_price sailing.cabin_prices.outside sailing.currency_code %}</strong></span>
                 {% endif %}
                 {% if sailing.cabin_prices.balcony %}
-                  <span class="cabin-pill mr-1 mb-1">Balcony: <strong>{{ sailing.currency_symbol }}{{ sailing.cabin_prices.balcony|floatformat:0|intcomma }}</strong></span>
+                  <span class="cabin-pill mr-1 mb-1">Balcony: <strong>{% display_price sailing.cabin_prices.balcony sailing.currency_code %}</strong></span>
                 {% endif %}
                 {% if sailing.cabin_prices.suite %}
-                  <span class="cabin-pill mb-1">Suite: <strong>{{ sailing.currency_symbol }}{{ sailing.cabin_prices.suite|floatformat:0|intcomma }}</strong></span>
+                  <span class="cabin-pill mb-1">Suite: <strong>{% display_price sailing.cabin_prices.suite sailing.currency_code %}</strong></span>
                 {% endif %}
               </div>
+
 
                             <div class="mt-auto pt-3 border-top border-ocean-100 d-flex flex-wrap justify-content-between align-items-center">
                 <div class="custom-control custom-checkbox">

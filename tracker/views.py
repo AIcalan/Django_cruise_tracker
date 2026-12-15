@@ -1,31 +1,23 @@
-from django.contrib import messages
-from django.shortcuts import get_object_or_404, redirect, render
+from datetime import date, timedelta
+from decimal import Decimal
+import json
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db import connection
+from django.db.models import Count, Min, Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from users.currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
 from users.decorators import pro_required
 from users.models import Booking, PriceAlert
-from .models import Fare, Sailing
-from django.views.decorators.http import require_POST
-from users.decorators import pro_required
-import json
-from datetime import timedelta
-from django.db import connection
-from django.shortcuts import get_object_or_404, render
-from .models import Sailing, Fare, ItineraryDay
-from datetime import date
-from django.db.models import Count
-from django.shortcuts import render
-from .models import CruiseLine, Port, Sailing
 
-from django.core.paginator import Paginator
-from django.db.models import Min, Q
-from django.shortcuts import render
-from .models import CruiseLine, Sailing
-from django.shortcuts import render
-from .models import Sailing
-from django.db import connection
-from django.shortcuts import render
-from .models import Sailing
+from .models import CruiseLine, Fare, ItineraryDay, Port, Sailing
+
+
+
 
 def index(request):
     today = date.today()
@@ -177,7 +169,9 @@ def results(request):
             "balcony": cat_prices.get("balcony"),
             "suite": cat_prices.get("suite"),
         }
+        sailing.currency_code = currency_code
         sailing.currency_symbol = currency_symbols.get(currency_code, f"{currency_code} ")
+
 
     # Preserve query params across pagination links
     query_params = request.GET.copy()
@@ -256,6 +250,7 @@ def compare(request):
                 cat_fares[cat] = fare
 
         sym = currency_symbols.get(currency_code, f"{currency_code} ")
+        sailing.currency_code = currency_code
         sailing.currency_symbol = sym
         sailing.cabin_prices = {
             "inside": cat_fares["inside"].current_price if "inside" in cat_fares else None,
@@ -341,16 +336,27 @@ def sailing_detail(request, sailing_id):
 
     # Featured fare for the chart & drop badge (prefer Balcony, fallback to lowest fare)
     featured_fare = fares_by_category.get("balcony") or starting_fare
+    inside_fare = fares_by_category.get("inside")
 
-    # 2. Fetch historical price observations from trips_fare_observation
+    # 2. Fetch historical price observations in a single query
+
+    target_currency = get_user_currency(request)
+    currency_symbol = CURRENCY_SYMBOLS.get(target_currency, f"{target_currency} ")
+
     chart_labels = []
     featured_series = []
     inside_series = []
     record_high = None
+    featured_current_price = None
     drop_pct = 0
     savings_amount = 0
 
     if featured_fare:
+        source_currency = featured_fare.currency or "GBP"
+        featured_current_price = float(
+            convert_price(featured_fare.current_price, from_currency=source_currency, to_currency=target_currency)
+        )
+
         with connection.cursor() as cur:
             cur.execute(
                 """
@@ -366,21 +372,23 @@ def sailing_detail(request, sailing_id):
 
         if featured_rows:
             chart_labels = [row[0].strftime("%b %d, %Y") for row in featured_rows]
-            featured_series = [float(row[1]) for row in featured_rows]
+            featured_series = [
+                float(convert_price(row[1], from_currency=source_currency, to_currency=target_currency))
+                for row in featured_rows
+            ]
             record_high = max(featured_series)
         else:
             chart_labels = [sailing.departure_date.strftime("%b %d, %Y")]
-            featured_series = [float(featured_fare.current_price)]
-            record_high = float(featured_fare.current_price)
+            featured_series = [featured_current_price]
+            record_high = featured_current_price
 
-        current_val = float(featured_fare.current_price)
-        if record_high and record_high > current_val:
-            savings_amount = round(record_high - current_val, 2)
+        if record_high and record_high > featured_current_price:
+            savings_amount = round(record_high - featured_current_price, 2)
             drop_pct = round((savings_amount / record_high) * 100, 1)
 
-        # Optional secondary series (Inside cabin) aligned to the same dates
         inside_fare = fares_by_category.get("inside")
         if inside_fare and inside_fare.id != featured_fare.id:
+            inside_source = inside_fare.currency or "GBP"
             with connection.cursor() as cur:
                 cur.execute(
                     """
@@ -393,7 +401,9 @@ def sailing_detail(request, sailing_id):
                     [inside_fare.id],
                 )
                 inside_map = {
-                    row[0].strftime("%b %d, %Y"): float(row[1])
+                    row[0].strftime("%b %d, %Y"): float(
+                        convert_price(row[1], from_currency=inside_source, to_currency=target_currency)
+                    )
                     for row in cur.fetchall()
                 }
             inside_series = [inside_map.get(lbl) for lbl in chart_labels]
@@ -419,6 +429,7 @@ def sailing_detail(request, sailing_id):
         "starting_fare": starting_fare,
         "ordered_fares": ordered_fares,
         "featured_fare": featured_fare,
+        "featured_current_price": featured_current_price,
         "record_high": record_high,
         "drop_pct": drop_pct,
         "savings_amount": savings_amount,
@@ -430,6 +441,9 @@ def sailing_detail(request, sailing_id):
         "inside_series_json": json.dumps(inside_series),
     }
     return render(request, "tracker/sailing_detail.html", context)
+
+
+
 
 
 

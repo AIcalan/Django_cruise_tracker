@@ -9,6 +9,11 @@ from django.db import models
 class CruiseLine(models.Model):
     slug = models.SlugField(primary_key=True, max_length=50)  # e.g., 'celebrity', 'royal', 'ncl', 'msc'
     name = models.CharField(max_length=100)
+    booking_email = models.EmailField(
+        blank=True,
+        null=True,
+        help_text="Email address that receives new cruise booking notifications.",
+    )
 
     def __str__(self):
         return self.name
@@ -32,7 +37,9 @@ class Ship(models.Model):
     space_ratio = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     last_refurbished = models.CharField(max_length=20, blank=True, null=True)
     researched_at = models.DateTimeField(null=True, blank=True)
-    photo_ship = models.ImageField(upload_to="photos/%Y/%m/%d")
+    photo_ship = models.ImageField(upload_to="photos/%Y/%m/%d", blank=True, null=True)
+    
+
     
 
     def __str__(self):

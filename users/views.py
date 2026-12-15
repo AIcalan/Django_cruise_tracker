@@ -1,36 +1,37 @@
-import stripe
-from django.shortcuts import get_object_or_404, redirect, render
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth import get_user_model,login,logout,authenticate,login as auth_login
-from .forms import CustomUserCreationForm,CustomUserChangeForm,CustomLoginForm
-from .yahoo_currency import get_yahoo_currencies, validate_yahoo_currency_code
-from django.contrib import messages
-from django.conf import settings
-from django.http import HttpResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
-from django.http import HttpResponse, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from users.decorators import pro_required
-from tracker.models import Fare
-from .models import Booking, PriceAlert
-from django.contrib.auth.decorators import login_required
-from django.db.models import Min, Q
-from django.shortcuts import get_object_or_404, redirect, render
-from tracker.models import Fare, Sailing
-from .models import PriceAlert
-from dotenv import load_dotenv
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import os
 from pathlib import Path
-from decimal import Decimal, InvalidOperation
-from django.db.models import Min, Q
-from django.shortcuts import redirect, render
-from tracker.models import CruiseLine, Sailing
-from .models import Booking, PriceAlert, UserCruisePreference
-from django.utils.http import url_has_allowed_host_and_scheme
-from decimal import Decimal
-from django.core.mail import send_mail
 
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import (
+    authenticate,
+    get_user_model,
+    login,
+    login as auth_login,
+    logout,
+)
+from django.contrib.auth.decorators import login_required
+from django.core.mail import send_mail
+from django.db.models import Min, Q
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from dotenv import load_dotenv
+import stripe
+
+from tracker.models import CruiseLine, Fare, Sailing
+from users.currency_utils import convert_price, get_user_currency
+from users.decorators import pro_required
+
+from .currency_utils import CURRENCY_SYMBOLS
+from .forms import CustomLoginForm, CustomUserChangeForm, CustomUserCreationForm
+from .models import Booking, PriceAlert, UserCruisePreference
+from .yahoo_currency import get_yahoo_currencies, validate_yahoo_currency_code
+from .currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
 
 
 load_dotenv()
@@ -62,14 +63,6 @@ YAHOO_CURRENCIES = [
 ]
 VALID_CURRENCY_CODES = {c["code"]: c["symbol"] for c in YAHOO_CURRENCIES}
 
-
-
-CRUISE_LINE_EMAILS = {
-    "royal": EMAIL_HOST_USER,
-    "celebrity": EMAIL_HOST_USER,
-    "ncl": EMAIL_HOST_USER,
-    "msc": EMAIL_HOST_USER,
-}
 
 
 @login_required
@@ -110,12 +103,15 @@ def create_booking(request, fare_id=None):
             notes=notes,
         )
 
-        # Send booking details email to the cruise line
+                # Send booking details email to the cruise line
         sailing = fare.sailing
-        cruise_line_email = CRUISE_LINE_EMAILS.get(
-            sailing.cruise_line.slug.lower(),
-            getattr(settings, "DEFAULT_FROM_EMAIL", "bookings@https://example.com"),
+        default_sender = (
+            #getattr(settings, "DEFAULT_FROM_EMAIL", None) or
+            getattr(settings, "EMAIL_HOST_USER", None)
+            #or "noreply@example.com"
         )
+        cruise_line_email = sailing.cruise_line.booking_email or default_sender
+
         subject = (
             f"New Cruise Booking [{booking.booking_reference}] – "
             f"{sailing.ship.name} ({sailing.departure_date:%Y-%m-%d})"
@@ -136,14 +132,13 @@ def create_booking(request, fare_id=None):
         )
 
         try:
-            # TO USE GOOGLE EMAIL
-            # send_mail(
-            #     subject=subject,
-            #     message=body,
-            #     from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@https://example.com"),
-            #     recipient_list=[cruise_line_email],
-            #     fail_silently=False,
-            # )
+            send_mail(
+                subject=subject,
+                message=body,
+                from_email=default_sender,
+                recipient_list=[cruise_line_email],
+                fail_silently=False,
+            )
             messages.success(
                 request,
                 f"Booking {booking.booking_reference} confirmed! Details sent to {sailing.cruise_line.name}.",
@@ -153,6 +148,7 @@ def create_booking(request, fare_id=None):
                 request,
                 f"Booking {booking.booking_reference} saved to your history, but email delivery failed (check SMTP settings).",
             )
+
 
         return redirect("users:dashboard")
 
@@ -183,8 +179,12 @@ def dashboard(request):
         prefs.must_pass_ports = request.POST.get("must_pass_ports", "").strip()
 
         currency = request.POST.get("currency", "GBP").upper().strip()
-        if currency in VALID_CURRENCY_CODES:
+        # if currency in VALID_CURRENCY_CODES:
+        #     prefs.currency = currency
+        
+        if validate_yahoo_currency_code(currency):
             prefs.currency = currency
+
 
         prefs.target_min = _parse_decimal(request.POST.get("target_min"))
         prefs.target_max = _parse_decimal(request.POST.get("target_max"))
@@ -264,8 +264,8 @@ def dashboard(request):
 
     context = {
         "prefs": prefs,
-        "currencies": YAHOO_CURRENCIES,
-        "currency_symbol": VALID_CURRENCY_CODES.get(prefs.currency, "£"),
+        "currencies": get_yahoo_currencies(),
+        "currency_symbol": CURRENCY_SYMBOLS.get(prefs.currency, f"{prefs.currency} "),
         "cruise_lines": CruiseLine.objects.order_by("name"),
         "bookings": bookings,
         "active_alerts": active_alerts,
@@ -287,34 +287,57 @@ def preferences(request):
     return render(request, 'users/preferences.html')
 
 
+# Currencies where Stripe expects whole numbers (no * 100 cents multiplier)
+ZERO_DECIMAL_CURRENCIES = {"jpy", "krw", "vnd"}
+
 @login_required
 def create_checkout_session(request):
     try:
+        # 1. Get user's preferred currency & convert base $9.99 USD price
+        target_currency = get_user_currency(request)  # e.g., "GBP", "HKD", "USD"
+        stripe_currency = target_currency.lower()
+
+        base_monthly_usd = Decimal("9.99")
+        converted_price = convert_price(
+            base_monthly_usd, from_currency="USD", to_currency=target_currency
+        )
+
+        # Convert to Stripe's smallest currency unit (e.g., 9.99 -> 999)
+        if stripe_currency in ZERO_DECIMAL_CURRENCIES:
+            unit_amount = int(converted_price.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        else:
+            unit_amount = int((converted_price * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+        # 2. Build dynamic URLs matching the exact host the user is currently on
+        success_url = (
+            request.build_absolute_uri(reverse("users:payment-success"))
+            + "?session_id={CHECKOUT_SESSION_ID}"
+        )
+        cancel_url = request.build_absolute_uri(reverse("users:payment-cancel"))
+
         checkout_session = stripe.checkout.Session.create(
             client_reference_id=str(request.user.id),
-            customer_email=request.user.email,  # Pre-fills email on Stripe Checkout
+            customer_email=request.user.email,
             line_items=[
                 {
                     "price_data": {
-                        "currency": "usd",
-                        "unit_amount": 990,
+                        "currency": stripe_currency,
+                        "unit_amount": unit_amount,
                         "product_data": {
-                            "name": "Pro Plan",
+                            "name": "Bussola Pro Plan (Monthly)",
                         },
-                        # If switching to recurring subscriptions, uncomment below and change mode="subscription":
-                        # "recurring": {"interval": "month"},
                     },
                     "quantity": 1,
                 },
             ],
-            mode="payment",  # Use "subscription" for recurring billing
-            success_url="http://localhost:8000/users/success/?session_id={CHECKOUT_SESSION_ID}",
-            #success_url="http://localhost:8000/users/success/",
-            cancel_url="http://localhost:8000/users/cancel/",
+            mode="payment",
+            success_url=success_url,
+            cancel_url=cancel_url,
         )
         return redirect(checkout_session.url, code=303)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=400)
+
 
 
 @csrf_exempt
@@ -441,12 +464,15 @@ def logout_view(request):
 
 
 
+
+
 @login_required
 def alerts(request):
+    user_currency = get_user_currency(request)
+
     if request.method == "POST":
         action = request.POST.get("action", "create")
 
-        # 1. Remove an existing alert
         if action == "delete":
             alert_id = request.POST.get("alert_id")
             alert_obj = get_object_or_404(PriceAlert, id=alert_id, user=request.user)
@@ -454,20 +480,21 @@ def alerts(request):
             messages.success(request, "Price alert removed.")
             return redirect("users:alerts")
 
-        # 2. Update target threshold on an existing alert
         if action == "update":
             alert_id = request.POST.get("alert_id")
             alert_obj = get_object_or_404(PriceAlert, id=alert_id, user=request.user)
             new_target = _parse_decimal(request.POST.get("target_price"))
             if new_target and new_target > 0:
-                alert_obj.target_price = new_target
+                # Convert user-entered amount back to the alert's stored currency
+                alert_obj.target_price = convert_price(
+                    new_target, from_currency=user_currency, to_currency=alert_obj.currency
+                )
                 alert_obj.save(update_fields=["target_price"])
                 messages.success(request, "Target price updated.")
             else:
                 messages.error(request, "Please enter a valid target price.")
             return redirect("users:alerts")
 
-        # 3. Create (or update) a price alert from the modal
         sailing_id = request.POST.get("sailing_id", "").strip()
         cabin_type = request.POST.get("cabin_type", "").strip().lower()
         target_price = _parse_decimal(request.POST.get("target_price"))
@@ -478,7 +505,6 @@ def alerts(request):
 
         sailing = get_object_or_404(Sailing, id=int(sailing_id))
 
-        # Match the lowest-priced Fare for the chosen cabin category (None = Any Cabin)
         selected_fare = None
         if cabin_type and cabin_type != "any":
             selected_fare = (
@@ -492,22 +518,25 @@ def alerts(request):
             )
 
         sample_fare = selected_fare or sailing.fares.first()
-        currency = sample_fare.currency if sample_fare else "GBP"
+        fare_currency = sample_fare.currency if sample_fare else "GBP"
+
+        stored_target = convert_price(
+            target_price, from_currency=user_currency, to_currency=fare_currency
+        )
 
         PriceAlert.objects.update_or_create(
             user=request.user,
             sailing=sailing,
             fare=selected_fare,
             defaults={
-                "target_price": target_price,
-                "currency": currency,
+                "target_price": stored_target,
+                "currency": fare_currency,
                 "is_active": True,
             },
         )
         messages.success(request, f"Price alert saved for {sailing.ship.name}!")
         return redirect("users:alerts")
 
-    # GET: Load all active alerts for the logged-in user
     user_alerts = list(
         PriceAlert.objects.filter(user=request.user, is_active=True)
         .select_related("sailing", "sailing__ship", "sailing__cruise_line", "fare")
@@ -515,8 +544,6 @@ def alerts(request):
     )
 
     for alert in user_alerts:
-        alert.currency_symbol = VALID_CURRENCY_CODES.get(alert.currency, "£")
-
         if alert.fare and alert.fare.current_price is not None:
             alert.current_price = alert.fare.current_price
             alert.cabin_display = f"{alert.fare.get_cabin_category_display()} ({alert.fare.grade_name})"
@@ -532,11 +559,13 @@ def alerts(request):
         alert.is_triggered = (
             alert.current_price is not None and alert.current_price <= alert.target_price
         )
+        # Pre-calculate converted target value for the inline update <input>
+        alert.converted_target_price = convert_price(
+            alert.target_price, from_currency=alert.currency, to_currency=user_currency
+        )
 
-    # Sort triggered alerts first, then newest
     user_alerts.sort(key=lambda a: (not a.is_triggered, -a.id))
 
-    # Sailings dropdown for the Add Alert modal (pre-select if ?sailing=<id> is passed)
     sailings_list = (
         Sailing.objects.select_related("ship", "cruise_line")
         .order_by("departure_date", "ship__name")[:200]
@@ -549,6 +578,7 @@ def alerts(request):
         "preselected_sailing_id": int(preselected_sailing_id) if preselected_sailing_id.isdigit() else None,
     }
     return render(request, "users/alerts.html", context)
+
 
 
 
@@ -579,8 +609,6 @@ def signup(request):
 
 
 
-def upgrade(request):
-    return render(request, 'users/upgrade.html')
 
 def stripe_checkout(request):
     return redirect('users:dashboard')
@@ -673,4 +701,22 @@ def cancel_price_alert(request, alert_id):
 def pro_itinerary_analytics(request):
     # Only users with plan == 'PRO' will reach this code
     return render(request, "tracker/pro_analytics.html")
+
+
+
+def pricing_view(request):  # Use your existing view name
+    target_currency = get_user_currency(request)
+    currency_symbol = CURRENCY_SYMBOLS.get(target_currency, f"{target_currency} ")
+
+    # Convert base $9.99 USD monthly price to user's preferred currency
+    base_monthly_usd = Decimal("9.99")
+    pro_monthly_price = convert_price(
+        base_monthly_usd, from_currency="USD", to_currency=target_currency
+    )
+
+    return render(request, "users/upgrade.html", {  # Match your template path
+        "target_currency": target_currency,
+        "currency_symbol": currency_symbol,
+        "pro_monthly_price": pro_monthly_price,
+    })
 

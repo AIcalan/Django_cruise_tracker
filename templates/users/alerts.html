@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static humanize %}
+{% load static humanize currency_tags %}
 
 {% block title %}My Price Alerts – Bussola{% endblock %}
 
@@ -33,7 +33,12 @@
       <div class="card-body p-4">
         <div class="row align-items-center">
           <div class="col-md-2 mb-3 mb-md-0">
-            <img src="{% static 'photos/cabin.jpg' %}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+           {% if alert.sailing.ship.photo_ship %}
+  <img src="{{ alert.sailing.ship.photo_ship.url }}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+{% else %}
+  <img src="{% static 'img/celebrity_apex.jpg' %}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+{% endif %}
+
           </div>
           <div class="col-md-7 mb-3 mb-md-0">
             <span class="drop-badge mb-2"><i class="fas fa-bolt mr-1"></i> TARGET PRICE REACHED!</span>
@@ -45,10 +50,10 @@
             </p>
             <div class="small">
               <span class="mr-3">
-                Current Fare: <strong class="text-coral-500 h6">{{ alert.currency_symbol }}{{ alert.current_price|floatformat:0|intcomma }}</strong>
+                Current Fare: <strong class="text-coral-500 h6">{% display_price alert.current_price alert.currency %}</strong>
               </span>
               <span>
-                Your Target: <strong class="text-ocean-800">&le; {{ alert.currency_symbol }}{{ alert.target_price|floatformat:0|intcomma }}</strong>
+                Your Target: <strong class="text-ocean-800">&le; {% display_price alert.target_price alert.currency %}</strong>
               </span>
             </div>
           </div>
@@ -70,7 +75,11 @@
       <div class="card-body p-4">
         <div class="row align-items-center">
           <div class="col-md-2 mb-3 mb-md-0">
-            <img src="{% static 'photos/sunset-ship.jpg' %}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+           {% if alert.sailing.ship.photo_ship %}
+  <img src="{{ alert.sailing.ship.photo_ship.url }}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+{% else %}
+  <img src="{% static 'img/celebrity_apex.jpg' %}" alt="{{ alert.sailing.ship.name }}" class="w-100 rounded-xl" style="height: 95px; object-fit: cover;">
+{% endif %}
           </div>
           <div class="col-md-7 mb-3 mb-md-0">
             <span class="badge badge-success px-3 py-1 rounded-pill mb-2">Active Tracking</span>
@@ -87,11 +96,11 @@
               <span class="mr-3">
                 Current Fare:
                 <strong class="text-ocean-800">
-                  {% if alert.current_price %}{{ alert.currency_symbol }}{{ alert.current_price|floatformat:0|intcomma }}{% else %}N/A{% endif %}
+                  {% if alert.current_price %}{% display_price alert.current_price alert.currency %}{% else %}N/A{% endif %}
                 </strong>
               </span>
-              <label class="mr-2 text-ocean-600">Target Alert ({{ alert.currency_symbol }}):</label>
-              <input type="number" step="0.01" name="target_price" class="form-control form-control-sm mr-2" value="{{ alert.target_price|floatformat:0 }}" style="width: 100px;" required>
+              <label class="mr-2 text-ocean-600">Target Alert ({{ user_currency_symbol }}):</label>
+              <input type="number" step="0.01" name="target_price" class="form-control form-control-sm mr-2" value="{{ alert.converted_target_price|floatformat:0 }}" style="width: 110px;" required>
               <button type="submit" class="btn btn-sm btn-outline-ocean rounded-pill px-3">Update</button>
             </form>
           </div>
@@ -158,7 +167,7 @@
             </select>
           </div>
           <div class="form-group mb-0">
-            <label class="small font-weight-bold text-ocean-700">Notify me when fare drops below (per person)</label>
+            <label class="small font-weight-bold text-ocean-700">Notify me when fare drops below ({{ user_currency }}/pp)</label>
             <input type="number" step="0.01" name="target_price" class="form-control" placeholder="950" required>
           </div>
         </div>
