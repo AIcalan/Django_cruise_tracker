@@ -1,14 +1,15 @@
+from decimal import Decimal, ROUND_HALF_UP
+
+from django.db import connection
 from django.db.models import DecimalField, ExpressionWrapper, F, Max, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
+
 from tracker.models import Fare, Sailing
 from trips.models import FareObservation
-from decimal import Decimal, ROUND_HALF_UP
-from django.db import connection
-from django.shortcuts import render
-from django.utils import timezone
 from users.currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
+
 
 def index(request):
     return render(request, "trips/trip.html")

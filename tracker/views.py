@@ -1,26 +1,21 @@
-from django.contrib import messages
-from django.shortcuts import get_object_or_404, redirect, render
+from datetime import date, timedelta
+from decimal import Decimal
+import json
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db import connection
+from django.db.models import Count, Min, Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from users.currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
 from users.decorators import pro_required
 from users.models import Booking, PriceAlert
-from .models import Fare, Sailing
-from django.views.decorators.http import require_POST
-from users.decorators import pro_required
-import json
-from datetime import timedelta
-from django.db import connection
-from django.shortcuts import get_object_or_404, render
-from .models import Sailing, Fare, ItineraryDay
-from datetime import date
-from django.db.models import Count
-from .models import CruiseLine, Port, Sailing
-from django.core.paginator import Paginator
-from django.db.models import Min, Q
-from .models import CruiseLine, Sailing
-from django.db import connection
-from users.currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
-from decimal import Decimal
+
+from .models import CruiseLine, Fare, ItineraryDay, Port, Sailing
+
 
 
 

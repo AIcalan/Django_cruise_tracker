@@ -1,45 +1,37 @@
-import stripe
-from django.shortcuts import get_object_or_404, redirect, render
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth import get_user_model,login,logout,authenticate,login as auth_login
-from .forms import CustomUserCreationForm,CustomUserChangeForm,CustomLoginForm
-from .yahoo_currency import get_yahoo_currencies, validate_yahoo_currency_code
-from django.contrib import messages
-from django.conf import settings
-from django.http import HttpResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
-from django.http import HttpResponse, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from users.decorators import pro_required
-from tracker.models import Fare
-from .models import Booking, PriceAlert
-from django.contrib.auth.decorators import login_required
-from django.db.models import Min, Q
-from django.shortcuts import get_object_or_404, redirect, render
-from tracker.models import Fare, Sailing
-from .models import PriceAlert
-from dotenv import load_dotenv
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import os
 from pathlib import Path
-from decimal import Decimal, InvalidOperation
-from django.db.models import Min, Q
-from django.shortcuts import redirect, render
-from tracker.models import CruiseLine, Sailing
-from .models import Booking, PriceAlert, UserCruisePreference
-from django.utils.http import url_has_allowed_host_and_scheme
-from decimal import Decimal
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import (
+    authenticate,
+    get_user_model,
+    login,
+    login as auth_login,
+    logout,
+)
+from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
-from .currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
+from django.db.models import Min, Q
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from dotenv import load_dotenv
+import stripe
+
+from tracker.models import CruiseLine, Fare, Sailing
+from users.currency_utils import convert_price, get_user_currency
+from users.decorators import pro_required
+
+from .currency_utils import CURRENCY_SYMBOLS
+from .forms import CustomLoginForm, CustomUserChangeForm, CustomUserCreationForm
+from .models import Booking, PriceAlert, UserCruisePreference
 from .yahoo_currency import get_yahoo_currencies, validate_yahoo_currency_code
 
-
-from decimal import Decimal, ROUND_HALF_UP
-from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
-from django.shortcuts import redirect
-from django.urls import reverse
-from users.currency_utils import convert_price, get_user_currency
 
 
 load_dotenv()
