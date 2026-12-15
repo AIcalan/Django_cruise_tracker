@@ -6,6 +6,8 @@ charset-normalizer==3.5.3
 cryptography==51.0.1
 Django==5.2
 django-allauth==65.23.1
+django-crontab==0.7.1
+django-dbbackup==5.4.5
 django-debug-toolbar==8.0.0
 django-taggit==7.0.0
 django-widget-tweaks==1.6.0

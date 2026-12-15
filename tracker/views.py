@@ -1,3 +1,4 @@
+from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 import json
@@ -306,6 +307,13 @@ def policies(request):
 
 
 
+CABIN_COLORS = {
+    "inside": "#008cb0",    # Ocean blue
+    "outside": "#10b981",   # Emerald
+    "balcony": "#f59e0b",   # Amber
+    "suite": "#ff6b55",     # Coral
+}
+
 def sailing_detail(request, sailing_id):
     sailing = get_object_or_404(
         Sailing.objects.select_related(
@@ -320,7 +328,7 @@ def sailing_detail(request, sailing_id):
     )
     starting_fare = fares[0] if fares else None
 
-    # Group lowest fare per cabin category (matching Fare.CABIN_CHOICES)
+    # Group lowest fare per cabin category
     category_order = ["inside", "outside", "balcony", "suite"]
     fares_by_category = {}
     for fare in fares:
@@ -334,79 +342,98 @@ def sailing_detail(request, sailing_id):
         f for cat, f in fares_by_category.items() if cat not in category_order
     ]
 
-    # Featured fare for the chart & drop badge (prefer Balcony, fallback to lowest fare)
+    # Featured fare for the hero drop badge (prefer Balcony, fallback to lowest fare)
     featured_fare = fares_by_category.get("balcony") or starting_fare
-    inside_fare = fares_by_category.get("inside")
 
-    # 2. Fetch historical price observations in a single query
-
+    # 2. Fetch historical price observations for ALL available cabin categories
     target_currency = get_user_currency(request)
     currency_symbol = CURRENCY_SYMBOLS.get(target_currency, f"{target_currency} ")
 
     chart_labels = []
-    featured_series = []
-    inside_series = []
+    cabin_datasets = []
     record_high = None
     featured_current_price = None
     drop_pct = 0
     savings_amount = 0
 
-    if featured_fare:
-        source_currency = featured_fare.currency or "GBP"
-        featured_current_price = float(
-            convert_price(featured_fare.current_price, from_currency=source_currency, to_currency=target_currency)
-        )
+    if ordered_fares:
+        fare_by_id = {f.id: f for f in ordered_fares}
+        fare_ids = list(fare_by_id.keys())
 
         with connection.cursor() as cur:
             cur.execute(
                 """
-                SELECT DATE(recorded_at) AS obs_date, MIN(price) AS min_price
+                SELECT fare_id, DATE(recorded_at) AS obs_date, MIN(price) AS min_price
                 FROM trips_fare_observation
-                WHERE fare_id = %s
-                GROUP BY DATE(recorded_at)
+                WHERE fare_id = ANY(%s)
+                GROUP BY fare_id, DATE(recorded_at)
                 ORDER BY obs_date ASC;
                 """,
-                [featured_fare.id],
+                [fare_ids],
             )
-            featured_rows = cur.fetchall()
+            obs_rows = cur.fetchall()
 
-        if featured_rows:
-            chart_labels = [row[0].strftime("%b %d, %Y") for row in featured_rows]
-            featured_series = [
-                float(convert_price(row[1], from_currency=source_currency, to_currency=target_currency))
-                for row in featured_rows
-            ]
-            record_high = max(featured_series)
+        all_dates = sorted({row[1] for row in obs_rows})
+        obs_by_fare = defaultdict(dict)  # {fare_id: {date_obj: converted_price}}
+
+        for f_id, obs_date, min_price in obs_rows:
+            fare_obj = fare_by_id[f_id]
+            src_curr = fare_obj.currency or "GBP"
+            obs_by_fare[f_id][obs_date] = float(
+                convert_price(min_price, from_currency=src_curr, to_currency=target_currency)
+            )
+
+        if all_dates:
+            chart_labels = [d.strftime("%b %d, %Y") for d in all_dates]
+            for fare in ordered_fares:
+                cat = fare.cabin_category.lower()
+                color = CABIN_COLORS.get(cat, "#00afd7")
+                series = [obs_by_fare[fare.id].get(d) for d in all_dates]
+                cabin_datasets.append({
+                    "label": f"{fare.get_cabin_category_display()} ({fare.grade_name})",
+                    "data": series,
+                    "borderColor": color,
+                    "backgroundColor": color,
+                    "borderWidth": 2.5,
+                    "fill": False,
+                    "tension": 0.3,
+                    "pointRadius": 4,
+                    "spanGaps": True,
+                })
         else:
-            chart_labels = [sailing.departure_date.strftime("%b %d, %Y")]
-            featured_series = [featured_current_price]
-            record_high = featured_current_price
-
-        if record_high and record_high > featured_current_price:
-            savings_amount = round(record_high - featured_current_price, 2)
-            drop_pct = round((savings_amount / record_high) * 100, 1)
-
-        inside_fare = fares_by_category.get("inside")
-        if inside_fare and inside_fare.id != featured_fare.id:
-            inside_source = inside_fare.currency or "GBP"
-            with connection.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT DATE(recorded_at) AS obs_date, MIN(price) AS min_price
-                    FROM trips_fare_observation
-                    WHERE fare_id = %s
-                    GROUP BY DATE(recorded_at)
-                    ORDER BY obs_date ASC;
-                    """,
-                    [inside_fare.id],
-                )
-                inside_map = {
-                    row[0].strftime("%b %d, %Y"): float(
-                        convert_price(row[1], from_currency=inside_source, to_currency=target_currency)
+            # Fallback when no historical rows exist yet: show current fare per cabin
+            chart_labels = ["Current Fare"]
+            for fare in ordered_fares:
+                cat = fare.cabin_category.lower()
+                color = CABIN_COLORS.get(cat, "#00afd7")
+                curr_val = float(
+                    convert_price(
+                        fare.current_price,
+                        from_currency=fare.currency or "GBP",
+                        to_currency=target_currency,
                     )
-                    for row in cur.fetchall()
-                }
-            inside_series = [inside_map.get(lbl) for lbl in chart_labels]
+                )
+                cabin_datasets.append({
+                    "label": f"{fare.get_cabin_category_display()} ({fare.grade_name})",
+                    "data": [curr_val],
+                    "borderColor": color,
+                    "backgroundColor": color,
+                    "borderWidth": 2,
+                    "borderRadius": 8,
+                    "barPercentage": 0.55,
+                })
+
+        # Keep hero "-X% FROM RECORD HIGH" badge calculation for featured_fare
+        if featured_fare:
+            featured_src = featured_fare.currency or "GBP"
+            featured_current_price = float(
+                convert_price(featured_fare.current_price, from_currency=featured_src, to_currency=target_currency)
+            )
+            featured_history = list(obs_by_fare[featured_fare.id].values())
+            record_high = max(featured_history) if featured_history else featured_current_price
+            if record_high and record_high > featured_current_price:
+                savings_amount = round(record_high - featured_current_price, 2)
+                drop_pct = round((savings_amount / record_high) * 100, 1)
 
     # 3. Build Day-by-Day Itinerary via sailing.days (related_name="days")
     itinerary_days = []
@@ -420,10 +447,6 @@ def sailing_detail(request, sailing_id):
             "is_sea_day": len(port_names) == 0,
         })
 
-    currency_symbols = {"GBP": "£", "USD": "$", "EUR": "€"}
-    currency_code = starting_fare.currency if starting_fare else "GBP"
-    currency_symbol = currency_symbols.get(currency_code, f"{currency_code} ")
-
     context = {
         "sailing": sailing,
         "starting_fare": starting_fare,
@@ -435,10 +458,10 @@ def sailing_detail(request, sailing_id):
         "savings_amount": savings_amount,
         "itinerary_days": itinerary_days,
         "ports_count": sailing.ports.count(),
+        "user_currency": target_currency,
         "currency_symbol": currency_symbol,
         "chart_labels_json": json.dumps(chart_labels),
-        "featured_series_json": json.dumps(featured_series),
-        "inside_series_json": json.dumps(inside_series),
+        "cabin_datasets_json": json.dumps(cabin_datasets),
     }
     return render(request, "tracker/sailing_detail.html", context)
 
