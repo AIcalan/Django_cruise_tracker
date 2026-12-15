@@ -31,7 +31,7 @@ from .currency_utils import CURRENCY_SYMBOLS
 from .forms import CustomLoginForm, CustomUserChangeForm, CustomUserCreationForm
 from .models import Booking, PriceAlert, UserCruisePreference
 from .yahoo_currency import get_yahoo_currencies, validate_yahoo_currency_code
-
+from .currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
 
 
 load_dotenv()
@@ -464,7 +464,7 @@ def logout_view(request):
 
 
 
-from .currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
+
 
 @login_required
 def alerts(request):
