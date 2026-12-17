@@ -22,8 +22,15 @@
     <!-- Left Main Column -->
     <div class="col-lg-8 mb-4">
       <!-- Ship Hero Card -->
+    
+           
       <div class="position-relative rounded-2xl overflow-hidden shadow mb-4" style="height: 360px;">
-        <img src={{ sailing.ship.photo_ship.url }} alt="ship_id" />
+        {% if sailing.ship.photo_ship %}
+          <img src="{{ sailing.ship.photo_ship.url }}" alt="{{ sailing.ship.name }}" class="w-100 h-100" style="object-fit: cover;">
+        {% else %}
+          <img src="{% static 'imag/celebrity_apex.jpg' %}" alt="{{ sailing.ship.name }}" class="w-100 h-100" style="object-fit: cover;">
+        {% endif %}
+
         {% if drop_pct > 0 %}
         <span class="drop-badge position-absolute shadow" style="top: 16px; left: 16px;">-{{ drop_pct }}% FROM RECORD HIGH</span>
         {% endif %}
@@ -72,34 +79,27 @@
         </div>
       </div>
 
-      <!-- Price Trend Chart Card -->
-      {% if featured_fare %}
+           <!-- Price Trend Chart Card -->
+      {% if ordered_fares %}
       <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
           <div>
-            <h4 class="font-weight-bold text-ocean-900 mb-0">Historical Price Trend</h4>
+            <h4 class="font-weight-bold text-ocean-900 mb-0">Historical Price Trend by Cabin</h4>
             <small class="text-ocean-500">
-              Comparing current fare against record-highest price ({{ currency_symbol }}{{ record_high|floatformat:0|intcomma }})
+              Tracking each cabin category's historical fare separately ({{ user_currency }}/pp)
             </small>
           </div>
           <span class="badge badge-pill bg-ocean-100 text-ocean-700 px-3 py-2">
-            {{ featured_fare.get_cabin_category_display }} Cabin ({{ user_currency }}/pp)
+            All Cabins ({{ user_currency }}/pp)
           </span>
         </div>
-        <div style="height: 270px;">
+        <div style="height: 280px;">
           <canvas id="priceTrendChart"></canvas>
         </div>
-        {% if savings_amount > 0 %}
-        <div class="alert bg-ocean-50 border-ocean-200 text-ocean-800 small mt-3 mb-0 rounded-xl">
-          <i class="fas fa-info-circle text-ocean-600 mr-1"></i>
-          <strong>Good time to book:</strong> Today's {{ featured_fare.get_cabin_category_display }} fare
-          ({% display_price featured_fare.current_price featured_fare.currency %}) is
-          <strong>{{ currency_symbol }}{{ savings_amount|floatformat:0|intcomma }} below</strong> its record high of
-          {{ currency_symbol }}{{ record_high|floatformat:0|intcomma }}.
-        </div>
-        {% endif %}
       </div>
       {% endif %}
+
+
 
       <!-- Day-by-Day Itinerary -->
       <div class="card border-ocean-100 rounded-2xl shadow-sm p-4 mb-4">
@@ -138,13 +138,14 @@
     <!-- Right Sticky Pricing Sidebar -->
     <div class="col-lg-4">
       <div class="card border-ocean-100 rounded-2xl shadow overflow-hidden sticky-top" style="top: 90px;">
-        <div class="p-4 text-white" style="background: linear-gradient(135deg, #008cb0 0%, #00afd7 100%);">
-          <small class="text-uppercase font-weight-bold" style="opacity: 0.9;">Starting Fare</small>
+                <div class="p-4 text-white" style="background: linear-gradient(135deg, #008cb0 0%, #00afd7 100%);">
+          <small class="text-uppercase font-weight-bold d-block mb-1" style="opacity: 0.9;">Starting Fare</small>
           {% if starting_fare %}
-          <div class="display-4 font-weight-bold mb-0">
-            {% display_price starting_fare.current_price starting_fare.currency %} <span class="h6 font-weight-normal">/pp</span>
+          <div class="font-weight-bold mb-1 d-flex align-items-baseline flex-nowrap" style="white-space: nowrap; font-size: clamp(1.5rem, 2.4vw, 2.35rem); line-height: 1.15;">
+            <span>{% display_price starting_fare.current_price starting_fare.currency %}</span>
+            <span class="font-weight-normal ml-1" style="font-size: 0.45em; opacity: 0.9;">/pp</span>
           </div>
-          <small style="opacity: 0.85;">
+          <small class="d-block" style="opacity: 0.85;">
             {{ starting_fare.get_cabin_category_display }} cabin &middot;
             {% if sailing.taxes_included %}Port taxes included{% else %}Taxes &amp; fees extra{% endif %}
           </small>
@@ -152,6 +153,7 @@
           <div class="h3 font-weight-bold mb-0">Call for Pricing</div>
           {% endif %}
         </div>
+
         <div class="card-body p-4">
           <h6 class="font-weight-bold text-ocean-900 mb-3">All Cabin Categories</h6>
           <ul class="list-group list-group-flush mb-4 small">
@@ -249,8 +251,12 @@
           </div>
         </div>
 
-        <div class="modal-footer bg-ocean-50 d-flex justify-content-between align-items-center">
-          <small class="text-ocean-600"><i class="fas fa-envelope mr-1"></i> Dispatches directly to {{ sailing.cruise_line.name }}</small>
+                <div class="modal-footer bg-ocean-50 d-flex justify-content-between align-items-center">
+          <small class="text-ocean-600">
+            <i class="fas fa-envelope mr-1"></i>
+            Dispatches directly to {{ sailing.cruise_line.name }}
+            {% if sailing.cruise_line.booking_email %}({{ sailing.cruise_line.booking_email }}){% endif %}
+          </small>
           <div>
             <button type="button" class="btn btn-link text-ocean-600" data-dismiss="modal">Cancel</button>
             <button type="submit" class="btn btn-ocean rounded-pill px-4 font-weight-bold shadow-sm">
@@ -258,6 +264,8 @@
             </button>
           </div>
         </div>
+
+        
       </form>
     </div>
   </div>
@@ -280,7 +288,11 @@
     const price = parseFloat(selectedOption?.dataset.price || 0);
     const guests = Math.max(1, parseInt(guestsInput.value || 1, 10));
     if (price > 0) {
-      totalDisplay.textContent = "{{ currency_symbol }}" + (price * guests).toLocaleString();
+      const formatted = (price * guests).toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      totalDisplay.textContent = "{{ currency_symbol }}" + formatted;
     }
   }
 
@@ -290,93 +302,58 @@
     updateModalTotal();
   }
 
-  {% if featured_fare %}
+  {% if ordered_fares %}
   const chartLabels = {{ chart_labels_json|safe }};
-  const featuredData = {{ featured_series_json|safe }};
-  const insideData = {{ inside_series_json|safe }};
+  const cabinDatasets = {{ cabin_datasets_json|safe }};
   const currencySymbol = "{{ currency_symbol }}";
-  const currentPrice = {{ featured_current_price|floatformat:2 }};
-  const recordHigh = {{ record_high|default:featured_fare.current_price|floatformat:2 }};
 
   const canvasEl = document.getElementById('priceTrendChart');
   if (canvasEl && typeof Chart !== 'undefined') {
     const ctx = canvasEl.getContext('2d');
+    const isSingleDate = chartLabels.length <= 1;
 
-    if (chartLabels.length <= 1) {
-      // Single observation date: render Record High vs. Current Fare bar chart
-      new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: new Array('Record High Fare', 'Current Fare (' + (chartLabels[0] || 'Today') + ')'),
-          datasets: new Array({
-            label: '{{ featured_fare.get_cabin_category_display }} Fare (' + currencySymbol + ')',
-            data: new Array(recordHigh, currentPrice),
-            backgroundColor: new Array('rgba(255, 107, 85, 0.85)', 'rgba(0, 175, 215, 0.85)'),
-            borderColor: new Array('#ff6b55', '#008cb0'),
-            borderWidth: 2,
-            borderRadius: 8,
-            barPercentage: 0.45
-          })
+    new Chart(ctx, {
+      type: isSingleDate ? 'bar' : 'line',
+      data: {
+        labels: chartLabels,
+        datasets: cabinDatasets.map(ds => ({
+          ...ds,
+          borderRadius: isSingleDate ? 8 : 0,
+          barPercentage: 0.55,
+        })),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false,
         },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false }
+        plugins: {
+          legend: {
+            display: true,
+            position: 'top',
           },
-          scales: {
-            y: {
-              beginAtZero: false,
-              ticks: { callback: value => currencySymbol + value.toLocaleString() }
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                const val = context.parsed.y;
+                if (val === null || val === undefined) return null;
+                return context.dataset.label + ': ' + currencySymbol + val.toLocaleString();
+              }
             }
           }
-        }
-      });
-    } else {
-      // Multiple observation dates: render historical line chart
-      const datasets = new Array({
-        label: '{{ featured_fare.get_cabin_category_display }} Fare (' + currencySymbol + ')',
-        data: featuredData,
-        borderColor: '#00afd7',
-        backgroundColor: 'rgba(0, 175, 215, 0.14)',
-        borderWidth: 3,
-        fill: true,
-        tension: 0.35,
-        pointBackgroundColor: '#008cb0',
-        pointRadius: 5
-      });
-
-      if (insideData.some(v => v !== null)) {
-        datasets.push({
-          label: 'Inside Fare (' + currencySymbol + ')',
-          data: insideData,
-          borderColor: '#ff6b55',
-          borderDash: new Array(5, 5),
-          borderWidth: 2,
-          fill: false,
-          tension: 0.35,
-          pointRadius: 4,
-          spanGaps: true
-        });
-      }
-
-      new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: chartLabels,
-          datasets: datasets
         },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            y: {
-              ticks: { callback: value => currencySymbol + value.toLocaleString() }
+        scales: {
+          y: {
+            beginAtZero: false,
+            ticks: {
+              callback: value => currencySymbol + value.toLocaleString()
             }
           }
         }
-      });
-    }
+      }
+    });
   }
   {% endif %}
 </script>

@@ -73,6 +73,8 @@ DJANGO_APPS = [
 APPS= ['tracker.apps.TrackerConfig',
         'users.apps.UsersConfig',
         'trips.apps.TripsConfig',
+        'dbbackup',
+        'django_crontab',
        
        ]
 
@@ -243,4 +245,40 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")  
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+
+
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+    "dbbackup": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {
+            "location": BASE_DIR / "backups",
+        },
+    },
+}
+
+# keep the last 10 update backup copy and remove all other older copies
+DBBACKUP_CLEANUP_KEEP = 14
+
+# Define the log file path for cron jobs
+DBBACKUPLOG_FILE = BASE_DIR / "logs" / "sqlbackup_job.log"
+MEDIABACKUPLOG_FILE = BASE_DIR / "logs" / "mediabackup_job.log"
+DBBACKUPCLEANLOG_FILE = BASE_DIR / "logs" / "sqlbackup_clean.log"
+MEDIABACKUPCLEANLOG_FILE = BASE_DIR / "logs" / "mediabackup_clean.log"
+
+CRONJOBS = [
+    # Runs dbbackup every day a 1:00 and appends output/errors to sqlbackup_job.log
+    ('0 1 * * *', 'tracker.management.commands.cron.sqlbackup_job', f">> {DBBACKUPLOG_FILE} 2>&1 && date '+[Finished at \%Y-\%m-\%d \%h-\%m-\%s]' >> {DBBACKUPLOG_FILE}"),
+    # Runs mediabackup every day a 1:30 and appends output/errors to mediabackup_job.log
+    ('30 1 * * *', 'tracker.management.commands.cron.mediabackup_job', f">> {MEDIABACKUPLOG_FILE} 2>&1 && date '+[Finished at \%Y-\%m-\%d \%h-\%m-\%s]' >> {MEDIABACKUPLOG_FILE}"),
+    # Runs dbbackup --clean every Sunday at 3:00 and appends output/errors to sqlbackup_clean.log
+    ('0 3 0 0 7', 'tracker.management.commands.cron.sqlbackup_clean', f">> {DBBACKUPCLEANLOG_FILE} 2>&1 && date '+[Finished at \%Y-\%m-\%d \%h-\%m-\%s]' >> {DBBACKUPCLEANLOG_FILE}"),
+    # Runs dbbackup --clean every Sunday at 3:00 and appends output/errors to sqlbackup_clean.log
+    ('0 3 0 0 7', 'tracker.management.commands.cron.mediabackup_clean', f">> {MEDIABACKUPCLEANLOG_FILE} 2>&1 && date '+[Finished at \%Y-\%m-\%d \%h-\%m-\%s]' >> {MEDIABACKUPCLEANLOG_FILE}"),
+]
 
