@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}PRO Itinerary Analytics – Bussola{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h2 font-weight-bold text-ocean-900 mb-1">
+        <i class="fas fa-chart-line text-coral-500 mr-2"></i>PRO Itinerary Analytics
+      </h1>
+      <p class="text-ocean-600 mb-0">Track how cabin prices moved over time for any upcoming sailing.</p>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-12">
+      <div class="card border-ocean-100 rounded-2xl shadow-sm overflow-hidden mb-4">
+        <div class="card-body p-4 bg-white">
+          <label for="sailing-select" class="small font-weight-bold text-ocean-700 mb-2">Choose a sailing</label>
+          <select id="sailing-select" class="form-control rounded-xl mb-4">
+            <option value="">— Select an upcoming sailing —</option>
+            {% for s in sailings %}
+              <option value="{{ s.external_id }}"
+                      data-label="{{ s.ship.name }} &middot; {{ s.itinerary_name|default:s.destination_raw }} ({{ s.departure_date|date:'M j, Y' }})">
+                {{ s.ship.name }} – {{ s.itinerary_name|default:s.destination_raw }} – {{ s.departure_date|date:"M j, Y" }}
+              </option>
+            {% endfor %}
+          </select>
+
+          <div id="chart-summary" class="small text-ocean-600 mb-2">Select a sailing to load its price history.</div>
+          <canvas id="price-chart" width="800" height="300" style="max-width:100%;"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  var chartCanvas = document.getElementById("price-chart");
+  var ctx = chartCanvas.getContext("2d");
+
+  document.getElementById("sailing-select").addEventListener("change", function () {
+    var id = this.value;
+    if (!id) { return; }
+    fetch("/trips/sailing/" + encodeURIComponent(id) + "/history/")
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var byDate = {};
+        Object.keys(data.series).forEach(function (label) {
+          data.series[label].forEach(function (obs) {
+            var d = obs.recorded_at.slice(0, 10);
+            if (!(d in byDate) || obs.price < byDate[d]) { byDate[d] = obs.price; }
+          });
+        });
+        var dates = Object.keys(byDate).sort();
+        if (dates.length < 2) {
+          document.getElementById("chart-summary").textContent =
+            "Not enough price observations yet for " + data.itinerary + ".";
+          return;
+        }
+        var prices = dates.map(function (d) { return byDate[d]; });
+        var min = Math.min.apply(null, prices), max = Math.max.apply(null, prices);
+        var pad = (max - min) * 0.1 || 1;
+        var lo = min - pad, hi = max + pad;
+        var W = chartCanvas.width, H = chartCanvas.height, padX = 50, padY = 25;
+
+        ctx.clearRect(0, 0, W, H);
+        ctx.strokeStyle = "#d9e2ec"; ctx.lineWidth = 1;
+        for (var g = 0; g <= 4; g++) {
+          var gy = padY + g * (H - 2 * padY) / 4;
+          ctx.beginPath(); ctx.moveTo(padX, gy); ctx.lineTo(W - 20, gy); ctx.stroke();
+          var val = hi - g * (hi - lo) / 4;
+          ctx.fillStyle = "#5b6b7c"; ctx.font = "11px sans-serif"; ctx.textAlign = "right";
+          ctx.fillText(Math.round(val), padX - 6, gy + 4);
+        }
+        ctx.strokeStyle = "#f26d5f"; ctx.lineWidth = 2.5; ctx.beginPath();
+        prices.forEach(function (p, i) {
+          var x = padX + i * (W - padX - 20) / (prices.length - 1);
+          var y = padY + (hi - p) * (H - 2 * padY) / (hi - lo);
+          if (i === 0) { ctx.moveTo(x, y); } else { ctx.lineTo(x, y); }
+        });
+        ctx.stroke();
+
+        var last = prices[prices.length - 1], first = prices[0];
+        var change = last - first;
+        document.getElementById("chart-summary").innerHTML =
+          "Lowest cabin price: " + first + " &rarr; " + last +
+          " (" + (change > 0 ? "+" : "") + change + ") &middot; " + dates.length + " observations &middot; " + data.itinerary;
+      })
+      .catch(function () {
+        document.getElementById("chart-summary").textContent = "Could not load price history.";
+      });
+  });
+</script>
+{% endblock %}
