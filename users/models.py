@@ -30,7 +30,8 @@ class UserCruisePreference(models.Model):
         on_delete=models.CASCADE,
         related_name="cruise_preference",
     )
-    departure_month = models.CharField(max_length=7, blank=True, default="2027-03")
+     
+    departure_month = models.CharField(max_length=7, blank=True, default="")
     cruise_line = models.CharField(max_length=100, blank=True, default="All Cruise Lines")
     preferred_ships = models.CharField(max_length=255, blank=True)
     departure_port = models.CharField(max_length=150, blank=True)

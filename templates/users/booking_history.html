@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% load currency_tags %}
+
+{% block title %}Booking History – Bussola{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h2 font-weight-bold text-ocean-900 mb-1">Booking History</h1>
+      <p class="text-ocean-600 mb-0">Your confirmed sailings and live countdown to departure.</p>
+    </div>
+    <a href="{% url 'tracker:results' %}" class="btn btn-coral rounded-pill px-4 py-2 font-weight-bold shadow">
+      <i class="fas fa-plus mr-1"></i> Book New Cruise
+    </a>
+  </div>
+
+  <div class="row">
+    <div class="col-12">
+      <div class="card border-ocean-100 rounded-2xl shadow-sm overflow-hidden">
+        <div class="card-header bg-white border-bottom border-ocean-100 py-3 px-4">
+          <h5 class="font-weight-bold text-ocean-900 mb-0">
+            <i class="fas fa-history text-coral-500 mr-2"></i>All Bookings
+          </h5>
+        </div>
+        <div class="card-body p-4 bg-white">
+          {% for booking in bookings %}
+          <div class="border border-ocean-100 rounded-xl p-3 {% if not forloop.last %}mb-3{% endif %} {% if booking.status == 'CONFIRMED' %}bg-ocean-50{% endif %}">
+            <div class="d-flex justify-content-between align-items-start mb-1 flex-wrap">
+              <div class="d-flex align-items-center">
+                {% if booking.status == 'CONFIRMED' %}
+                  <span class="badge badge-primary rounded-pill px-3 mr-2">Confirmed Sailing</span>
+                {% elif booking.status == 'COMPLETED' %}
+                  <span class="badge badge-success rounded-pill px-3 mr-2">Completed</span>
+                {% elif booking.status == 'PENDING' %}
+                  <span class="badge badge-warning rounded-pill px-3 mr-2">Pending Payment</span>
+                {% else %}
+                  <span class="badge badge-secondary rounded-pill px-3 mr-2">{{ booking.get_status_display }}</span>
+                {% endif %}
+                {% if booking.status == 'CONFIRMED' %}
+                  <span class="badge badge-coral rounded-pill px-3 countdown-badge"
+                        data-departure="{{ booking.fare.sailing.departure_date|date:'Y-m-d' }}">Countdown…</span>
+                {% endif %}
+              </div>
+              <strong class="text-ocean-800">{% display_price booking.price_per_person booking.currency %} / pp</strong>
+            </div>
+
+            <h6 class="font-weight-bold text-ocean-900 mb-1 mt-2">
+              {{ booking.fare.sailing.ship.name }} &middot; {{ booking.fare.sailing.nights }}-Night {{ booking.fare.sailing.itinerary_name|default:booking.fare.sailing.destination_raw }}
+            </h6>
+            <div class="small text-ocean-600 mb-2">
+              <i class="far fa-calendar-alt mr-1"></i>
+              {{ booking.fare.sailing.departure_date|date:"M j" }} – {{ booking.fare.sailing.return_date|date:"M j, Y" }}
+              &middot; {{ booking.fare.get_cabin_category_display }} ({{ booking.fare.grade_name }}) &middot; {{ booking.guests_count }} Guests
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center small flex-wrap">
+              <span class="text-ocean-500">Ref: #{{ booking.booking_reference }}</span>
+              <div class="d-flex align-items-center">
+                {% if booking.status == 'PENDING' or booking.status == 'CONFIRMED' %}
+                  <form method="POST" action="{% url 'users:cancel_booking' booking.id %}" class="d-inline mr-3" onsubmit="return confirm('Cancel booking #{{ booking.booking_reference }}?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-0">Cancel Booking</button>
+                  </form>
+                {% endif %}
+                <a href="{% url 'tracker:detail' booking.fare.sailing.id %}" class="font-weight-bold text-ocean-600">
+                  {% if booking.status == 'COMPLETED' %}Book Again &rarr;{% else %}View Booking &rarr;{% endif %}
+                </a>
+              </div>
+            </div>
+          </div>
+          {% empty %}
+          <div class="text-center py-5">
+            <i class="fas fa-suitcase-rolling fa-2x text-ocean-300 mb-2"></i>
+            <p class="small text-ocean-500 mb-3">You haven't made any cruise bookings yet.</p>
+            <a href="{% url 'tracker:results' %}" class="btn btn-sm btn-ocean rounded-pill px-4">Explore Cruises</a>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Live countdown for each confirmed booking (same data as dashboard)
+  function tickCountdowns() {
+    document.querySelectorAll(".countdown-badge").forEach(function (badge) {
+      var target = new Date(badge.dataset.departure + "T00:00:00");
+      var now = new Date();
+      var diff = target - now;
+      if (diff <= 0) {
+        badge.textContent = "Departed";
+        return;
+      }
+      var days = Math.floor(diff / 86400000);
+      var hours = Math.floor((diff % 86400000) / 3600000);
+      var mins = Math.floor((diff % 3600000) / 60000);
+      badge.textContent = days + "d " + hours + "h " + mins + "m to departure";
+    });
+  }
+  tickCountdowns();
+  setInterval(tickCountdowns, 60000);
+</script>
+{% endblock %}

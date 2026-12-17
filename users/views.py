@@ -13,10 +13,11 @@ from django.contrib.auth import (
 )
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
-from django.db.models import Min, Q
+from django.db.models import Case, DecimalField, ExpressionWrapper, F, Min, Q, Value, When
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -24,14 +25,13 @@ from dotenv import load_dotenv
 import stripe
 
 from tracker.models import CruiseLine, Fare, Sailing
-from users.currency_utils import convert_price, get_user_currency
 from users.decorators import pro_required
 
-from .currency_utils import CURRENCY_SYMBOLS
+from .currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
 from .forms import CustomLoginForm, CustomUserChangeForm, CustomUserCreationForm
 from .models import Booking, PriceAlert, UserCruisePreference
 from .yahoo_currency import get_yahoo_currencies, validate_yahoo_currency_code
-from .currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
+
 
 
 load_dotenv()
@@ -166,8 +166,12 @@ def _parse_decimal(val):
         return None
 
 
+
+
+
 @login_required
 def dashboard(request):
+    today = timezone.localdate()
     prefs, _ = UserCruisePreference.objects.get_or_create(user=request.user)
 
     if request.method == "POST":
@@ -179,12 +183,8 @@ def dashboard(request):
         prefs.must_pass_ports = request.POST.get("must_pass_ports", "").strip()
 
         currency = request.POST.get("currency", "GBP").upper().strip()
-        # if currency in VALID_CURRENCY_CODES:
-        #     prefs.currency = currency
-        
         if validate_yahoo_currency_code(currency):
             prefs.currency = currency
-
 
         prefs.target_min = _parse_decimal(request.POST.get("target_min"))
         prefs.target_max = _parse_decimal(request.POST.get("target_max"))
@@ -193,17 +193,30 @@ def dashboard(request):
         messages.success(request, "Your cruise preferences have been updated!")
         return redirect("users:dashboard")
 
-    # 1. Fetch user's real Booking records (via fare -> sailing -> ship)
-    bookings = list(
-        Booking.objects.filter(user=request.user).select_related(
+    # 1. Fetch user's real Booking records (ordered soonest departure first)
+    bookings_qs = (
+        Booking.objects.filter(user=request.user)
+        .select_related(
             "fare",
             "fare__sailing",
             "fare__sailing__ship",
             "fare__sailing__cruise_line",
         )
+        .order_by("fare__sailing__departure_date")
     )
+    bookings = list(bookings_qs)
     for b in bookings:
-        b.currency_symbol = VALID_CURRENCY_CODES.get(b.currency, "£")
+        b.currency_symbol = CURRENCY_SYMBOLS.get(b.currency, "£")
+
+    # Nearest confirmed future booking for the countdown widget
+    next_booking = (
+        bookings_qs.filter(
+            status=Booking.Status.CONFIRMED,
+            fare__sailing__departure_date__gte=today,
+        )
+        .order_by("fare__sailing__departure_date")
+        .first()
+    )
 
     # 2. Fetch user's active PriceAlert records
     active_alerts = (
@@ -211,11 +224,12 @@ def dashboard(request):
         .select_related("sailing", "sailing__ship", "fare")
     )
 
-    # 3. Query sailings matching saved preferences
+    # 3. Query future sailings matching saved preferences
     matching_qs = (
         Sailing.objects.all()
         .select_related("cruise_line", "ship", "departure_port", "end_port")
         .annotate(min_price=Min("fares__current_price", filter=Q(fares__current_price__isnull=False)))
+        .filter(departure_date__gte=today)
     )
 
     if prefs.departure_month and "-" in prefs.departure_month:
@@ -260,14 +274,60 @@ def dashboard(request):
     if prefs.target_max is not None:
         matching_qs = matching_qs.filter(min_price__lte=prefs.target_max)
 
+    matching_count = matching_qs.distinct().count()
+    is_fallback_matches = False
+
+    if matching_count == 0:
+        matching_qs = (
+            Sailing.objects.filter(departure_date__gte=today)
+            .select_related("cruise_line", "ship", "departure_port", "end_port")
+            .annotate(min_price=Min("fares__current_price", filter=Q(fares__current_price__isnull=False)))
+        )
+        matching_count = matching_qs.distinct().count()
+        is_fallback_matches = True
+
     matching_sailings = list(matching_qs.distinct().order_by("departure_date", "min_price")[:5])
+
+    # 4. Checklist completeness (only explicit user-set values count)
+    has_line = bool(prefs.cruise_line and prefs.cruise_line != "All Cruise Lines")
+    has_budget = prefs.target_min is not None or prefs.target_max is not None
+    checklist_items = [
+        bool(prefs.departure_month),
+        has_line,
+        has_budget,
+    ]
+    checklist_filled = sum(checklist_items)
+    checklist_percent = round((checklist_filled / 3) * 100)
+
+    SYMBOL_MAP = {
+        "GBP": "£",
+        "USD": "$",
+        "EUR": "€",
+        "CAD": "CA$",
+        "AUD": "A$",
+        "HKD": "HK$",
+        "SGD": "S$",
+        "JPY": "¥",
+    }
+
+    currencies = []
+    for c in get_yahoo_currencies():
+        item = dict(c)
+        code = item["code"]
+        item["symbol"] = SYMBOL_MAP.get(code) or CURRENCY_SYMBOLS.get(code, "")
+        currencies.append(item)
 
     context = {
         "prefs": prefs,
-        "currencies": get_yahoo_currencies(),
-        "currency_symbol": CURRENCY_SYMBOLS.get(prefs.currency, f"{prefs.currency} "),
+        "has_line": has_line,
+        "has_budget": has_budget,
+        "checklist_filled": checklist_filled,
+        "checklist_percent": checklist_percent,
+        "currencies": currencies,
+        "currency_symbol": SYMBOL_MAP.get(prefs.currency) or CURRENCY_SYMBOLS.get(prefs.currency, prefs.currency),
         "cruise_lines": CruiseLine.objects.order_by("name"),
         "bookings": bookings,
+        "next_booking": next_booking,
         "active_alerts": active_alerts,
         "active_alerts_count": active_alerts.count(),
         "matching_sailings": matching_sailings,
@@ -275,6 +335,9 @@ def dashboard(request):
         "saved_routes_count": len([p for p in [prefs.departure_port, prefs.destination_port, prefs.must_pass_ports] if p]),
     }
     return render(request, "users/dashboard.html", context)
+
+
+
 
 
 
@@ -374,19 +437,29 @@ def stripe_webhook(request):
     return HttpResponse(status=200)
         
 
+@login_required
 def payment_success(request):
     session_id = request.GET.get("session_id")
     stripe_email = "No session_id found"
 
     if session_id:
         try:
-            session = stripe.checkout.Session.retrieve(session_id).to_dict()
+            session = stripe.checkout.Session.retrieve(session_id)
             customer_details = session.get("customer_details") or {}
             stripe_email = (
                 customer_details.get("email")
                 or session.get("customer_email")
                 or "No email in Stripe session"
             )
+
+            # Immediately upgrade if Stripe confirms payment succeeded
+            if session.get("payment_status") == "paid":
+                request.user.plan = User.Plan.PRO
+                if session.get("customer"):
+                    request.user.stripe_customer_id = session.get("customer")
+                if session.get("subscription"):
+                    request.user.stripe_subscription_id = session.get("subscription")
+                request.user.save(update_fields=["plan", "stripe_customer_id", "stripe_subscription_id"])
         except Exception as e:
             stripe_email = f"Error: {str(e)}"
 
@@ -398,6 +471,7 @@ def payment_success(request):
             "django_email": getattr(request.user, "email", "Not logged in"),
         },
     )
+
 
 
 def payment_cancel(request):
@@ -652,15 +726,14 @@ def booking_history(request):
 # Price Alert 
 
 
+@login_required
 def manage_price_alerts(request):
-    alerts = (
-        PriceAlert.objects.filter(user=request.user)
-        .select_related("sailing__ship", "fare")
-    )
-    return render(request, "user/alerts.html", {"alerts": alerts})
+    # Same page as the main alerts view (which provides the full context)
+    return alerts(request)
 
 
 
+@login_required
 def create_price_alert(request, fare_id):
     fare = get_object_or_404(Fare, id=fare_id)
 
@@ -677,12 +750,14 @@ def create_price_alert(request, fare_id):
             },
         )
         messages.success(request, "Price alert saved!")
-        return redirect("tracker:price-alerts")
+        return redirect("users:alerts")
 
-    return render(request, "user/alert.html", {"fare": fare})
+    # No dedicated form template; send users to the alerts page to create it
+    return redirect("users:alerts")
 
 
 
+@login_required
 @require_POST
 def cancel_price_alert(request, alert_id):
     alert = get_object_or_404(PriceAlert, id=alert_id, user=request.user)
@@ -694,13 +769,18 @@ def cancel_price_alert(request, alert_id):
         request, f"Price alert for {alert.sailing.itinerary_name} cancelled."
     )
 
-    return redirect("users:alert")
+    return redirect("users:alerts")
 
 
 @pro_required
 def pro_itinerary_analytics(request):
     # Only users with plan == 'PRO' will reach this code
-    return render(request, "tracker/pro_analytics.html")
+    sailings = (
+        Sailing.objects.filter(departure_date__gte=timezone.localdate())
+        .select_related("ship")
+        .order_by("departure_date")[:100]
+    )
+    return render(request, "tracker/pro_analytics.html", {"sailings": sailings})
 
 
 
@@ -714,9 +794,8 @@ def pricing_view(request):  # Use your existing view name
         base_monthly_usd, from_currency="USD", to_currency=target_currency
     )
 
-    return render(request, "users/upgrade.html", {  # Match your template path
+    return render(request, "users/upgrade.html", {
         "target_currency": target_currency,
         "currency_symbol": currency_symbol,
-        "pro_monthly_price": pro_monthly_price,
+        "pro_monthly_price": pro_monthly_price,  # fixed space in key name
     })
-

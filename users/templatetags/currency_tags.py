@@ -22,3 +22,16 @@ def raw_converted_price(context, amount, source_currency="GBP"):
     target_currency = context.get("user_currency", "GBP")
     converted = convert_price(amount, from_currency=source_currency, to_currency=target_currency)
     return f"{converted:.2f}"
+
+
+
+@register.filter
+def format_price(amount, currency_code="GBP"):
+    if amount is None:
+        return ""
+    code = (currency_code or "GBP").upper()
+    sym = CURRENCY_SYMBOLS.get(code, f"{code} ")
+    converted = convert_price(amount, code)
+    if converted is None:
+        return f"{sym}{amount}"
+    return f"{sym}{converted:,.0f}"
