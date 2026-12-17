@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block title %}Cruise Trips – Bussola{% endblock %}
+
+{% block content %}
+<section class="ocean-banner py-5">
+  <div class="container text-center py-4">
+    <h1 class="h2 font-weight-bold text-white mb-2">Cruise Trips &amp; Price Tracking</h1>
+    <p class="text-ocean-100 mb-4">Find your next sailing or catch a fare before it climbs again.</p>
+    <div class="d-flex justify-content-center flex-wrap">
+      <a href="{% url 'trips:price_drop' %}" class="btn btn-coral rounded-pill px-4 py-2 font-weight-bold shadow m-1">
+        <i class="fas fa-tags mr-1"></i> Top 50 Price Drops
+      </a>
+      <a href="{% url 'tracker:results' %}" class="btn btn-outline-light rounded-pill px-4 py-2 font-weight-bold m-1">
+        <i class="fas fa-search mr-1"></i> Search Cruises
+      </a>
+    </div>
+  </div>
+</section>
+
+<div class="container py-5">
+  <div class="row">
+    <div class="col-md-4 mb-4">
+      <div class="card border-ocean-100 rounded-2xl shadow-sm h-100">
+        <div class="card-body p-4 bg-white">
+          <i class="fas fa-tags fa-2x text-coral-500 mb-3"></i>
+          <h5 class="font-weight-bold text-ocean-900">Price Drops</h5>
+          <p class="small text-ocean-600 mb-3">Browse the biggest recent fare reductions across all cruise lines.</p>
+          <a href="{% url 'trips:price_drop' %}" class="font-weight-bold text-ocean-600">View Price Drops &rarr;</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 mb-4">
+      <div class="card border-ocean-100 rounded-2xl shadow-sm h-100">
+        <div class="card-body p-4 bg-white">
+          <i class="fas fa-search fa-2x text-coral-500 mb-3"></i>
+          <h5 class="font-weight-bold text-ocean-900">Search Sailings</h5>
+          <p class="small text-ocean-600 mb-3">Filter by cruise line, ship, dates and ports to find your match.</p>
+          <a href="{% url 'tracker:results' %}" class="font-weight-bold text-ocean-600">Search Now &rarr;</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4 mb-4">
+      <div class="card border-ocean-100 rounded-2xl shadow-sm h-100">
+        <div class="card-body p-4 bg-white">
+          <i class="fas fa-chart-line fa-2x text-coral-500 mb-3"></i>
+          <h5 class="font-weight-bold text-ocean-900">PRO Analytics</h5>
+          <p class="small text-ocean-600 mb-3">PRO members can chart price history for upcoming itineraries.</p>
+          <a href="{% url 'users:pro_itinerary_analytics' %}" class="font-weight-bold text-ocean-600">Open Analytics &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

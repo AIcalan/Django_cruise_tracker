@@ -28,6 +28,7 @@ from django.shortcuts import redirect, render
 from tracker.models import CruiseLine, Sailing
 from .models import Booking, PriceAlert, UserCruisePreference
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils import timezone
 from decimal import Decimal
 from django.core.mail import send_mail
 from .currency_utils import CURRENCY_SYMBOLS, convert_price, get_user_currency
@@ -224,6 +225,8 @@ def dashboard(request):
         Sailing.objects.all()
         .select_related("cruise_line", "ship", "departure_port", "end_port")
         .annotate(min_price=Min("fares__current_price", filter=Q(fares__current_price__isnull=False)))
+        # Only show sailings that have not yet departed
+        .filter(departure_date__gte=timezone.localdate())
     )
 
     if prefs.departure_month and "-" in prefs.departure_month:
@@ -660,15 +663,14 @@ def booking_history(request):
 # Price Alert 
 
 
+@login_required
 def manage_price_alerts(request):
-    alerts = (
-        PriceAlert.objects.filter(user=request.user)
-        .select_related("sailing__ship", "fare")
-    )
-    return render(request, "user/alerts.html", {"alerts": alerts})
+    # Same page as the main alerts view (which provides the full context)
+    return alerts(request)
 
 
 
+@login_required
 def create_price_alert(request, fare_id):
     fare = get_object_or_404(Fare, id=fare_id)
 
@@ -685,12 +687,14 @@ def create_price_alert(request, fare_id):
             },
         )
         messages.success(request, "Price alert saved!")
-        return redirect("tracker:price-alerts")
+        return redirect("users:alerts")
 
-    return render(request, "user/alert.html", {"fare": fare})
+    # No dedicated form template; send users to the alerts page to create it
+    return redirect("users:alerts")
 
 
 
+@login_required
 @require_POST
 def cancel_price_alert(request, alert_id):
     alert = get_object_or_404(PriceAlert, id=alert_id, user=request.user)
@@ -702,13 +706,18 @@ def cancel_price_alert(request, alert_id):
         request, f"Price alert for {alert.sailing.itinerary_name} cancelled."
     )
 
-    return redirect("users:alert")
+    return redirect("users:alerts")
 
 
 @pro_required
 def pro_itinerary_analytics(request):
     # Only users with plan == 'PRO' will reach this code
-    return render(request, "tracker/pro_analytics.html")
+    sailings = (
+        Sailing.objects.filter(departure_date__gte=timezone.localdate())
+        .select_related("ship")
+        .order_by("departure_date")[:100]
+    )
+    return render(request, "tracker/pro_analytics.html", {"sailings": sailings})
 
 
 
