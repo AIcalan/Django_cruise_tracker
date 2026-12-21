@@ -539,7 +539,7 @@ def logout_view(request):
 
 
 
-
+@pro_required
 @login_required
 def alerts(request):
     user_currency = get_user_currency(request)
