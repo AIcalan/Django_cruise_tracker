@@ -53,19 +53,19 @@
           <h6 class="font-weight-bold text-ocean-900 mb-3">Price Range (per person)</h6>
           <div class="custom-control custom-checkbox mb-2">
           <input type="checkbox" name="price" value="under_500" class="custom-control-input" id="price1" {% if 'under_500' in selected_prices %}checked{% endif %}>
-          <label class="custom-control-label small" for="price1">Under {% display_price 500 "GBP" %}</label>
+          <label class="custom-control-label small text-ocean-800" for="price1">Under {% display_price 500 "GBP" %}</label>
           </div>
         <div class="custom-control custom-checkbox mb-2">
           <input type="checkbox" name="price" value="500_1000" class="custom-control-input" id="price2" {% if '500_1000' in selected_prices %}checked{% endif %}>
-        <label class="custom-control-label small" for="price2">{% display_price 500 "GBP" %} – {% display_price 1000 "GBP" %}</label>
+        <label class="custom-control-label small text-ocean-800" for="price2">{% display_price 500 "GBP" %} – {% display_price 1000 "GBP" %}</label>
           </div>
           <div class="custom-control custom-checkbox mb-2">
        <input type="checkbox" name="price" value="1000_2000" class="custom-control-input" id="price3" {% if '1000_2000' in selected_prices %}checked{% endif %}>
-       <label class="custom-control-label small" for="price3">{% display_price 1000 "GBP" %} – {% display_price 2000 "GBP" %}</label>
+       <label class="custom-control-label small text-ocean-800" for="price3">{% display_price 1000 "GBP" %} – {% display_price 2000 "GBP" %}</label>
         </div>
       <div class="custom-control custom-checkbox">
   <input type="checkbox" name="price" value="2000_plus" class="custom-control-input" id="price4" {% if '2000_plus' in selected_prices %}checked{% endif %}>
-  <label class="custom-control-label small" for="price4">{% display_price 2000 "GBP" %}+</label>
+  <label class="custom-control-label small text-ocean-800" for="price4">{% display_price 2000 "GBP" %}+</label>
 </div>
 
         </div>
@@ -75,7 +75,7 @@
           {% for line in cruise_lines %}
           <div class="custom-control custom-checkbox {% if not forloop.last %}mb-2{% endif %}">
             <input type="checkbox" name="lines" value="{{ line.slug }}" class="custom-control-input" id="line_{{ line.slug }}" {% if line.slug in selected_lines %}checked{% endif %}>
-            <label class="custom-control-label small" for="line_{{ line.slug }}">{{ line.name }}</label>
+            <label class="custom-control-label small text-ocean-800" for="line_{{ line.slug }}">{{ line.name }}</label>
           </div>
           {% endfor %}
         </div>
@@ -84,19 +84,19 @@
           <h6 class="font-weight-bold text-ocean-900 mb-3">Cabin Category</h6>
           <div class="custom-control custom-checkbox mb-2">
             <input type="checkbox" name="cabins" value="inside" class="custom-control-input" id="cab1" {% if 'inside' in selected_cabins %}checked{% endif %}>
-            <label class="custom-control-label small" for="cab1">Interior</label>
+            <label class="custom-control-label small text-ocean-800" for="cab1">Interior</label>
           </div>
           <div class="custom-control custom-checkbox mb-2">
             <input type="checkbox" name="cabins" value="outside" class="custom-control-input" id="cab2" {% if 'outside' in selected_cabins %}checked{% endif %}>
-            <label class="custom-control-label small" for="cab2">Ocean View</label>
+            <label class="custom-control-label small text-ocean-800" for="cab2">Ocean View</label>
           </div>
           <div class="custom-control custom-checkbox mb-2">
             <input type="checkbox" name="cabins" value="balcony" class="custom-control-input" id="cab3" {% if 'balcony' in selected_cabins %}checked{% endif %}>
-            <label class="custom-control-label small" for="cab3">Balcony</label>
+            <label class="custom-control-label small text-ocean-800" for="cab3">Balcony</label>
           </div>
           <div class="custom-control custom-checkbox">
             <input type="checkbox" name="cabins" value="suite" class="custom-control-input" id="cab4" {% if 'suite' in selected_cabins %}checked{% endif %}>
-            <label class="custom-control-label small" for="cab4">Suite</label>
+            <label class="custom-control-label small text-ocean-800" for="cab4">Suite</label>
           </div>
         </div>
 

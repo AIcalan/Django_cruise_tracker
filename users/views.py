@@ -444,7 +444,9 @@ def payment_success(request):
 
     if session_id:
         try:
-            session = stripe.checkout.Session.retrieve(session_id)
+            session_obj = stripe.checkout.Session.retrieve(session_id)
+            session = session_obj.to_dict()
+
             customer_details = session.get("customer_details") or {}
             stripe_email = (
                 customer_details.get("email")
@@ -459,7 +461,9 @@ def payment_success(request):
                     request.user.stripe_customer_id = session.get("customer")
                 if session.get("subscription"):
                     request.user.stripe_subscription_id = session.get("subscription")
-                request.user.save(update_fields=["plan", "stripe_customer_id", "stripe_subscription_id"])
+                request.user.save(
+                    update_fields=["plan", "stripe_customer_id", "stripe_subscription_id"]
+                )
         except Exception as e:
             stripe_email = f"Error: {str(e)}"
 
@@ -471,6 +475,7 @@ def payment_success(request):
             "django_email": getattr(request.user, "email", "Not logged in"),
         },
     )
+
 
 
 
