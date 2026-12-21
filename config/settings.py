@@ -235,9 +235,7 @@ ACCOUNT_USER_MODEL_USERNAME_FIELD = 'username'  # Change to None if your CustomU
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 SOCIALACCOUNT_AUTO_SIGNUP = True                # Skips the extra signup form after Google approves
-SOCIALACCOUNT_LOGIN_ON_GET = True               # Skips the intermediate "Sign In Via Google" confirmation page
-
-
+SOCIALACCOUNT_LOGIN_ON_GET = True
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
@@ -245,7 +243,6 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")  
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
-
 
 STORAGES = {
     "default": {
@@ -281,4 +278,3 @@ CRONJOBS = [
     # Runs dbbackup --clean every Sunday at 3:00 and appends output/errors to sqlbackup_clean.log
     ('0 3 0 0 7', 'tracker.management.commands.cron.mediabackup_clean', f">> {MEDIABACKUPCLEANLOG_FILE} 2>&1 && date '+[Finished at \%Y-\%m-\%d \%h-\%m-\%s]' >> {MEDIABACKUPCLEANLOG_FILE}"),
 ]
-
