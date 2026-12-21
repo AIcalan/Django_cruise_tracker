@@ -66,7 +66,7 @@ classDiagram
     }
     class UserCruisePreference {
         +id PK
-        +departure_month
+        +departure_month: CharField(7, blank, default="")
         +cruise_line
         +preferred_ships
         +departure_port
@@ -124,6 +124,9 @@ classDiagram
 are deleted with their parent; bookings protect their fare, and sailing ports
 are many-to-many associations.
 
+New user preferences have no preselected departure month. The dashboard applies
+that filter only when the user has set one.
+
 ## Request and user flow
 
 ```mermaid
@@ -140,10 +143,16 @@ flowchart TD
     auth -->|No| sign_in[Sign in or register]
     sign_in --> auth
     auth -->|Yes| account[Dashboard, preferences, bookings, alerts]
+    account --> dashboard[Filter future sailings by saved preferences]
+    dashboard -->|Matches found| show_matches[Show up to five matching sailings]
+    dashboard -->|No matches| fallback[Show up to five upcoming sailings without preference filters]
 
     search --> db[(PostgreSQL)]
     drops --> db
     account --> db
+    dashboard --> db
+    fallback --> db
+    show_matches --> db
     db --> response[Render template or return JSON]
     response --> browser
 
